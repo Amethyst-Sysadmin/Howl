@@ -44,6 +44,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import dev.control.contract.ChannelStatus
+import dev.control.contract.linkedPowers
 
 data class MainOptionsState (
     val channelAPower: Int = 0,
@@ -73,6 +75,20 @@ object MainOptions {
                 _state.update { it.copy(channelBPower = newPower) }
             }
             else -> {}
+        }
+    }
+
+    fun adjustLinkedPower(channel: Int, direction: Int) {
+        require(channel in 0..1 && direction in listOf(-1, 1))
+        _state.update { current ->
+            val limitA = Prefs.powerLimitA.value
+            val limitB = Prefs.powerLimitB.value
+            val (a, b) = linkedPowers(
+                ChannelStatus(current.channelAPower, limitA, Prefs.powerStepA.value),
+                ChannelStatus(current.channelBPower, limitB, Prefs.powerStepB.value),
+                channel, direction,
+            )
+            current.copy(channelAPower = a.coerceIn(0..limitA), channelBPower = b.coerceIn(0..limitB))
         }
     }
 

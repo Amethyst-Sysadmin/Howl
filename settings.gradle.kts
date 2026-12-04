@@ -24,3 +24,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Howl"
 include(":app")
+include(":controller-core", ":wear")

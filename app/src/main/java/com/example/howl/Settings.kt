@@ -278,6 +278,8 @@ fun RemoteAccessSettingsPanel(
 ) {
     val remoteAccess by Prefs.remoteAccess.collectAsStateWithLifecycle()
     val remoteAPIKey by Prefs.remoteAPIKey.collectAsStateWithLifecycle()
+    val watchControl by Prefs.watchControl.collectAsStateWithLifecycle()
+    val watchShowNames by Prefs.watchShowNames.collectAsStateWithLifecycle()
 
     val localNetworkPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
         arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK)
@@ -286,6 +288,36 @@ fun RemoteAccessSettingsPanel(
     }
 
     Column(modifier = modifier) {
+        SwitchWithLabel(
+            label = "Allow paired watch control",
+            checked = watchControl,
+            onCheckedChange = {
+                Prefs.watchControl.value = it
+                Prefs.watchControl.save()
+                WatchControl.engine.revoke()
+            }
+        )
+        SwitchWithLabel(
+            label = "Show app and activity names on watch",
+            checked = watchShowNames,
+            onCheckedChange = {
+                Prefs.watchShowNames.value = it
+                Prefs.watchShowNames.save()
+                WatchControl.engine.revoke()
+            }
+        )
+        Text("Watch control uses Wear OS services, including an encrypted Google relay when needed. " +
+             "Losing the watch connection leaves phone playback running. Network remote access below is separate.",
+             style = MaterialTheme.typography.bodySmall,
+             modifier = Modifier.padding(bottom = 12.dp))
+        Text("For Play while the phone app is closed or locked, allow unrestricted battery use in Android settings.",
+             style = MaterialTheme.typography.bodySmall)
+        Button(onClick = {
+            HowlApp.context.startActivity(android.content.Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:" + HowlApp.context.packageName)
+            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }) { Text("Phone battery settings") }
         SwitchWithLabel(
             label = "Allow remote access",
             checked = remoteAccess,

@@ -37,6 +37,7 @@ class HowlApp : Application() {
                 if (states.isNotEmpty()) {
                     OutputManager.restoreOutputs(states)
                 }
+                WatchControl.initialized = true
             }
             RemoteControlServer.initialise()
             Log.d("Howl", "Async initialisation complete.")

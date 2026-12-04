@@ -44,6 +44,16 @@ private data class PermissionRequest(
 )
 
 class HowlActivity : ComponentActivity() {
+    override fun onStart() {
+        super.onStart()
+        WatchControl.phoneVisible = true
+    }
+
+    override fun onStop() {
+        WatchControl.phoneVisible = false
+        super.onStop()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

@@ -1,0 +1,132 @@
+package dev.control.watch
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.Composable
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.wear.compose.material3.*
+
+class ControlActivity : ComponentActivity() {
+    private lateinit var model: ControlViewModel
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        model = ViewModelProvider(this)[ControlViewModel::class.java]
+        setContent {
+            val state by model.ui.collectAsStateWithLifecycle()
+            MaterialTheme { ControlScreen(state, model::adjust, model::linked, model::mute, model::playback) }
+        }
+    }
+    override fun onStart() { super.onStart(); model.start() }
+    override fun onStop() { model.stop(); super.onStop() }
+}
+
+@Composable
+fun ControlScreen(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> Unit,
+                  mute: () -> Unit, playback: () -> Unit) {
+    val status = state.status
+    val canAdjust = state.fresh && !state.pending
+    // Keep the widest controls near the equator; top/bottom text stays within the round inset.
+    Box(Modifier.fillMaxSize().background(Color.Black).testTag("controller"), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(184.dp)) {
+            Text(status?.appName ?: "Control", fontSize = 11.sp, lineHeight = 12.sp, maxLines = 1,
+                modifier = Modifier.widthIn(max = 96.dp),
+                overflow = TextOverflow.Ellipsis)
+            Text(state.message, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1,
+                modifier = Modifier.widthIn(max = 112.dp), overflow = TextOverflow.Ellipsis,
+                color = if (state.fresh) Color(0xFF7DE4D4) else Color(0xFFFFC476))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column {
+                    PowerRow("A", status?.a?.power, status?.a?.limit, canAdjust,
+                        { adjust(0, -1) }, { adjust(0, 1) })
+                    PowerRow("B", status?.b?.power, status?.b?.limit, canAdjust,
+                        { adjust(1, -1) }, { adjust(1, 1) })
+                }
+                IconButton(onClick = link, enabled = state.fresh,
+                    modifier = Modifier.size(48.dp).semantics {
+                        contentDescription = if (state.linked) "Unlink channels" else "Link channels"
+                    }) {
+                    ChainIcon(state.linked)
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Button(onClick = mute, contentPadding = PaddingValues(4.dp), enabled = state.reachable &&
+                    (!state.fresh || status?.muted != true || !state.pending),
+                    modifier = Modifier.width(74.dp).height(48.dp)) {
+                    Text(if (state.fresh && status?.muted == true) "Unmute" else "Mute", fontSize = 12.sp)
+                }
+                Button(onClick = playback, contentPadding = PaddingValues(4.dp),
+                    enabled = state.reachable && (!state.fresh || status?.playing == true ||
+                        (status?.ready == true && !state.pending)),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (!state.fresh || status?.playing == true)
+                            Color(0xFF7E2633) else Color(0xFF17574F),
+                        contentColor = Color.White),
+                    modifier = Modifier.width(74.dp).height(48.dp)) {
+                    Text(if (state.fresh && status?.playing == false) "Play" else "Stop", fontSize = 12.sp)
+                }
+            }
+            Text(when {
+                status?.autoIncrease == true -> "Auto increase on"
+                status?.activityName != null -> status.activityName.orEmpty()
+                state.pending -> "Awaiting phone"
+                else -> "Phone settings"
+            }, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1,
+                modifier = Modifier.widthIn(max = 104.dp), overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun PowerRow(label: String, power: Int?, limit: Int?, enabled: Boolean,
+                     minus: () -> Unit, plus: () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.width(40.dp).offset(x = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(label, fontSize = 11.sp, lineHeight = 12.sp)
+            Text(power?.toString() ?: "—", fontSize = if (LocalDensity.current.fontScale > 1.15f) 14.sp else 16.sp,
+                lineHeight = 18.sp, maxLines = 1,
+                modifier = Modifier.semantics { contentDescription = "Channel $label: ${power ?: "unknown"}, limit ${limit ?: "unknown"}" })
+            if (LocalDensity.current.fontScale <= 1.15f) {
+                Text(limit?.let { "/$it" } ?: "", fontSize = 9.sp, lineHeight = 10.sp)
+            }
+        }
+        IconButton(onClick = minus, enabled = enabled, modifier = Modifier.size(48.dp).semantics {
+            contentDescription = "Decrease $label"
+        }) { Text("−", fontSize = 24.sp) }
+        IconButton(onClick = plus, enabled = enabled, modifier = Modifier.size(48.dp).semantics {
+            contentDescription = "Increase $label"
+        }) { Text("+", fontSize = 24.sp) }
+    }
+}
+
+@Composable
+private fun ChainIcon(linked: Boolean) {
+    val tint = if (linked) Color(0xFF7DE4D4) else Color.Gray
+    Canvas(Modifier.size(22.dp)) {
+        val stroke = Stroke(width = 2.dp.toPx())
+        drawRoundRect(tint, Offset(0f, size.height * .15f), Size(size.width * .65f, size.height * .4f),
+            androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()), style = stroke)
+        drawRoundRect(tint, Offset(size.width * .35f, size.height * .45f), Size(size.width * .65f, size.height * .4f),
+            androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()), style = stroke)
+        if (!linked) drawLine(tint, Offset(size.width, 0f), Offset(0f, size.height), 2.dp.toPx(), StrokeCap.Round)
+    }
+}

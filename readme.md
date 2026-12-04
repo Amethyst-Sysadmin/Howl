@@ -252,7 +252,7 @@ No. Howl is a native Android app, so it's unlikely that an iOS version will ever
 
 ## Privacy
 
-Howl is a simple hobbyist app, and does not include any adverts or tracking. It does not send anything over the internet, and doesn't require internet access.
+The app includes no adverts or developer-operated tracking. Optional paired-watch control uses Wear OS Data Layer, which can route end-to-end encrypted messages through Google servers. See [watch setup and privacy](docs/watch-controller.md) for installation, generic-name defaults, and connection behavior.
 
 On Android versions before 12, the app will ask for location permissions. Howl does not track your location at all, and this is simply because the location permission is required to scan for Bluetooth devices on those versions. On later versions of Android, the app only requires Bluetooth permissions.
 
