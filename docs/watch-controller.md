@@ -4,7 +4,13 @@ This contribution adds a generic **Control** Wear OS app and a phone adapter wit
 It uses Wear OS Data Layer and Google Play services. Bluetooth can carry the connection;
 messages may also use an end-to-end encrypted Google relay. It is not guaranteed strictly local.
 No additional phone companion, HTTP listener, API key or local-network server is required.
-The watch minimum is Android API 30 (Wear OS 3); Apple Watch is outside scope.
+Phone support targets Android phones across manufacturers. The phone build minimum is API 26
+(Android 8.0); the watch minimum is API 30 (Wear OS 3). Compatible Google Play services and the
+watch's own phone-pairing requirements also apply; for example, Pixel Watch 4 requires Android
+11 or newer. Build minimums do not establish compatibility with every device. See
+[Data Layer requirements](https://developer.android.com/training/wearables/data/overview) and
+[watch-specific pairing requirements](https://support.google.com/googlepixelwatch/answer/12652073).
+Apple Watch is outside scope. Device names in verification records identify test setups only.
 
 ## Controls
 

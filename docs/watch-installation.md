@@ -1,9 +1,19 @@
 # Install Howl on your phone and Control on your watch
 
-This is the Windows setup guide for a Pixel Watch 4 already paired with a Galaxy phone.
-You do not need Android Studio, a developer account, or programming experience. You will
-use a prompted PowerShell helper for pairing, connection and installation, or follow the manual steps below. Other Wear OS watches may
-use different menu labels. Apple Watch is not supported.
+This Windows setup guide is for an **Android phone** already paired with a **compatible Wear OS
+watch**. Phone support is intended across manufacturers. The illustrated watch menus use a
+Pixel Watch 4 as an example; menu names on other watches and phones can differ.
+You do not need Android Studio, a developer account, or programming experience. Use the prompted
+PowerShell helper for pairing, connection and installation, or follow the manual steps below.
+Apple Watch is not supported.
+
+The phone app's build minimum is Android 8.0 (API 26), and the watch app's minimum is Wear OS 3
+(API 30). Watch control also needs compatible Google Play services and normal phone/watch pairing.
+Your watch's pairing requirements can be higher than the phone app's build minimum: for example,
+Pixel Watch 4 requires Android 11 or newer. These requirements are separate from which models
+have actually been tested; support for every Android device has not been verified. See
+[Data Layer requirements](https://developer.android.com/training/wearables/data/overview) and
+[Pixel Watch pairing requirements](https://support.google.com/googlepixelwatch/answer/12652073).
 
 The pictures below are **illustrations of the screens**, not captured screenshots. Settings
 can look different after an OS update. Illustrated addresses and codes are examples only.
@@ -33,7 +43,7 @@ as described in step 3. Enable the watch options in step 4, then:
    after installing; it is unnecessary for ordinary use.
 
 For an authorized USB phone, `-Target Phone` runs the same helper for the phone APK. Otherwise,
-install the phone APK with My Files. A checksum failure, wrong device type, connection refusal or
+install the phone APK with your phone's file manager. A checksum failure, wrong device type, connection refusal or
 missing device stops the helper. It does not substitute another device or uninstall to fix errors.
 Pairing codes are not saved. You can verify the files without ADB using `-VerifyOnly`.
 
@@ -47,8 +57,8 @@ There are **two APK files** (Android installation packages). Install one on each
 
 | Device | File in the maintainer-supplied release package | Name in the device's app list |
 | --- | --- | --- |
-| Galaxy phone | `Howl-Phone-debug.apk` | **Howl** |
-| Pixel Watch | `Control-Watch-debug.apk` | **Control** |
+| Android phone | `Howl-Phone-debug.apk` | **Howl** |
+| Compatible Wear OS watch | `Control-Watch-debug.apk` | **Control** |
 
 The filenames explicitly say **Phone** and **Watch**. Keep the matching files and verification
 manifest together; do not rename them while following this edition of the guide.
@@ -67,13 +77,14 @@ Use the matching phone/watch files supplied by the maintainer for this release.
 1. Copy **Howl-Phone-debug.apk** to the phone's **Download** folder. One option is
    to connect the unlocked phone to the PC with a USB data cable, choose **File transfer**
    in the phone's USB notification, and copy the file using Windows File Explorer.
-2. On the phone, open **My Files → Downloads**, then tap that APK.
-3. If Android asks whether My Files may install apps, open the offered **Settings** page
-   and enable **Allow from this source** for **My Files**. Return and tap **Install** or
+2. On the phone, open your file manager (often called **Files**), find **Downloads**, then tap that APK.
+3. If Android asks whether the file manager may install apps, open the offered **Settings**
+   page and enable **Allow from this source** for that file manager. Return and tap **Install** or
    **Update**. This permission belongs to the app opening the file, not Howl.
 4. Wait for installation to finish, then open **Howl**. Existing settings should remain.
-   You can turn the My Files installation permission off again after installation.
+   You can turn that file manager's installation permission off again after installation.
 
+**Samsung Galaxy-specific note:** its file manager is commonly called **My Files**.
 If Samsung **Auto Blocker** prevents installation, read the message rather than repeatedly
 tapping the APK. For a trusted APK you deliberately choose to install, Samsung documents
 the setting under **Settings → Security and privacy → Auto Blocker**. If you temporarily
@@ -268,8 +279,9 @@ pressed. The phone keeps the detailed waveform/probability controls. **Manual re
 
 For **Play** while the phone app is closed or the phone is locked, open Howl's
 **Settings → Remote access → Phone battery settings**. That button opens Android's app information
-page; on Galaxy, choose **Battery → Unrestricted** if available. Without the exemption, background
-Play asks you to open the phone. You can finish the first connection with the phone open before
+page. Look for the option that allows unrestricted background battery use; its name and
+location vary by manufacturer and Android version. **Samsung Galaxy example:** choose
+**Battery → Unrestricted** if available. Without the exemption, background Play asks you to open the phone. You can finish the first connection with the phone open before
 changing this optional setting. Stop, Mute and power adjustment do not require this exemption.
 Unrestricted battery use is also recommended for the phone's locked-screen timer operation.
 Timed playback uses a bounded CPU wake lock, released when playback stops or the timer is cancelled
@@ -298,7 +310,7 @@ running; wait for fresh feedback after reconnecting. Failed power increases are 
 | `INSTALL_FAILED_UPDATE_INCOMPATIBLE` | Stop: this is a signing mismatch. Ask for a correctly signed update; do not uninstall the phone app or replace its key. |
 | `INSTALL_FAILED_VERSION_DOWNGRADE` | Stop: check device and release. Do not force a downgrade or uninstall to bypass it. |
 | Phone installation is blocked | Check the exact Android message and step 2. Share the message if unsure; preserve the existing app and data. |
-| Control says phone unavailable, connecting, or disabled | Open updated Howl, check Allow paired watch control, and confirm the ordinary Pixel Watch phone connection is healthy. Reopen Control. |
+| Control says phone unavailable, connecting, or disabled | Open updated Howl, check Allow paired watch control, and confirm the ordinary phone/watch pairing connection is healthy. Reopen Control. |
 | Play asks you to open the phone | Open Howl, or configure the optional unrestricted battery setting in step 9. |
 | A page says to update the phone | Install the matching phone APK from this release. An older phone still supports the existing power page. |
 | Activity/file choices are numbered | This is the privacy default. Use Watch activity display on the phone, or the Discreet footer on the watch, to choose temporary or persistent names. |

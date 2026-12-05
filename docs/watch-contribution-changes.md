@@ -38,7 +38,10 @@ versioning, signing and distribution.
 
 - Add controller-core library and wear application, Gradle wiring, Wear Compose Material3 1.7.2
   and Google Play services Wearable 20.0.1. Preserve existing phone SDK targets/version/identity.
-  The watch minimum is Android API 30. Matching phone/watch application IDs and signing are needed.
+  Phone support targets Android phones across manufacturers, with a build minimum of API 26;
+  the watch minimum is API 30. Compatible Google Play services and watch-specific pairing
+  requirements apply. Device-specific verification does not establish universal compatibility.
+  Matching phone/watch application IDs and signing are needed.
 - Add capability advertisement, Wear message-listener service, initialization/foreground wiring
   and optional phone settings. Paired-watch access remains off by default. Existing HTTP remote
   access is separate; no new HTTP server or extra phone companion is added.
