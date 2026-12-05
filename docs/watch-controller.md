@@ -1,4 +1,4 @@
-# Paired watch controller (milestone 1)
+# Paired watch controller (version 2)
 
 The watch launcher is **Control**. It controls the paired Android app using Wear OS Data Layer.
 The initial target is Pixel Watch 4 with a Galaxy S23 Ultra; the watch minimum is Android API 30
@@ -9,7 +9,8 @@ The initial target is Pixel Watch 4 with a Galaxy S23 Ultra; the watch minimum i
 - Each channel has its own minus/plus buttons. They use the phone's configured step and limit.
 - The chain icon links watch adjustments. It never equalizes A and B. A buttons use A's step
   for both channels; B buttons use B's step for both. Both stop moving at either limit or zero,
-  preserving their offset. Unlink to adjust independently. Each new watch session starts unlinked.
+  preserving their offset. Unlink to adjust independently. Link is remembered for the same paired
+  phone across closing/reopening and reconnection; a different phone defaults to unlinked.
 - **Mute / Unmute** silences output while playback time advances. **Stop / Play** freezes and
   resumes the existing source. Neither resets power. Select a ready source on the phone first.
 - Acknowledgements show phone settings, not measured device output. "Pending" means the phone
@@ -17,26 +18,65 @@ The initial target is Pixel Watch 4 with a Galaxy S23 Ultra; the watch minimum i
 - An absent watch connection does **not** stop or mute phone playback. Stale feedback disables
   adjustments, Play and Unmute; explicit Stop and Mute can still be attempted on a reachable
   session. A remote command cannot be relied upon when its delivery is unconfirmed.
-- Hold-to-repeat, rotary adjustment, activity selection, tiles, and complications are deferred.
+- Hold-to-repeat, rotary power adjustment, Manual, tiles, and complications are deferred.
   Existing phone auto-increase and independent phone adjustments can change the offset; linking
   governs watch taps only. Auto-increase status is shown on the watch.
 
+## Five pages
+
+Swipe sideways between **Power, Activity, Sleep timer, Player, Generator**. Openings start on Power;
+each other page scrolls vertically for additional controls. Browsing pages sends no mutation and
+does not select, stop, restart or play a source. Stop and Mute remain accessible on every page.
+
+- **Activity:** select from the phone's catalogue and Restart. Selecting while Activity plays
+  changes it live; while another source plays it prepares the activity without interrupting that
+  source. Press this page's Play to start Activity; Pause affects the active Activity only.
+- **Sleep timer:** 15/30/60-minute presets, +/- one minute (1..300), Start/Replace, Cancel.
+  Selecting a duration is a draft until Start/Replace is pressed. The phone enforces elapsed time
+  through pause, mute, source changes and watch disconnection, then calls Stop without resetting
+  power. The existing fixed five-hour service cutoff remains. Timer expiry invalidates old grants;
+  a later fresh, explicit Play can resume. The deadline survives phone-process restart, is discarded
+  on phone reboot, and never starts playback. During active timed playback, a deadline-bounded CPU
+  wake lock supports screen-off execution; Stop, Cancel, expiry and service teardown release it.
+  No exact-alarm permission or watch-side alarm is used. Use unrestricted phone battery settings
+  for dependable background operation; force-stopping the phone app overrides its services.
+  The phone's main playback area has a **Sleep timer** button with the same controls.
+- **Player:** position, Play/Pause, supported +/- ten-second seeking, and up to 20 recently opened
+  supported files. A recent-file choice explicitly loads stopped at the beginning. Open a file on
+  the phone once to add it; old sessions are not reconstructed. Failed document access asks you to
+  open it on the phone. The phone's **Recent files** button also lists aliases, loads, forgets and
+  clears history. History, URI grants, aliases and timer deadlines stay in device-local storage
+  excluded from Android backup/transfer.
+- **Generator:** Play/Pause for Generator, Random, Automatically change parameters, and A/B speed
+  adjustment in 0.1 repetitions/sec increments within the existing range. Probability sliders,
+  shapes, amplitude/frequency endpoints and other detailed settings stay on the phone. Changing
+  generator parameters does not activate Generator. Phone-side changes are reflected in fresh watch
+  status. Power linking does not link generator speeds.
+
+Activity choices have stable numbered aliases by default. **Show app and activity names on watch**
+enables their descriptive labels. Files have stable numbered aliases too; the separate, default-off
+**Show filenames on watch** permission enables display filenames, never paths or document URIs.
+Privacy changes revoke the session and clear the watch's cached catalogue. Reopening restores Link
+locally and reads the actual phone state; it never restores mute/play/automatic toggles by command.
+
+Manual's two independent circular pads remain on the phone. A future single-pad watch experiment
+would need gesture arbitration and phone-enforced neutral output on lost/released touch updates.
+
 ## Installation and privacy
+
+This contribution leaves the original phone installation identity and version unchanged. Use the developer build and installation sequence below. The separate Waveform validation branch contains its own illustrated end-user guide.
 
 Install the phone and watch debug APKs built with **matching application IDs and certificates**.
 For the independent Waveform fork both IDs must be `com.example.howl.waveform`. Keep its existing
 phone signing key: do not uninstall the phone app, replace its keystore, or install an upstream
 `com.example.howl` APK over it. Check the certificates before attempting an update.
 
-1. Install the phone APK as an in-place update.
-2. On the watch, enable developer options and wireless debugging. Pair the development computer
-   with `adb pair <watch-address>:<pairing-port>`, then connect using the debugging address/port.
-3. Install `wear/build/outputs/apk/debug/wear-debug.apk` on the watch using
-   `adb -s <watch-serial> install -r <apk-path>`. Use explicit device serials when both devices connect.
-4. On the phone, open Settings > Remote access and enable **Allow paired watch control**.
-   Network remote access is a separate setting and need not be enabled.
-5. Select a source on the phone, open **Control** on the watch, and perform the physical checks below.
-   Disable wireless debugging after installation if no longer needed.
+The short developer sequence is: update the phone in place; enable watch developer options and
+wireless debugging; pair with the pairing port; connect with the separate connection port; install
+the watch APK using an explicit device serial; enable **Allow paired watch control** inside
+Waveform's **Settings → Remote access**; choose a phone source and open **Control** on the watch.
+The build output `wear/build/outputs/apk/debug/wear-debug.apk` is renamed in the distribution;
+use the built APK when installing from this source checkout. Disable debugging after installation.
 
 On Android 12+, resuming playback from the background requires an OS exemption. For watch **Play**
 with the phone closed/locked, use **Phone battery settings** and allow unrestricted battery use
@@ -54,9 +94,16 @@ HTTP listener added by the controller, or separately installed phone bridge.
 
 App/activity names are omitted from controller responses by default. The phone setting
 **Show app and activity names on watch** enables them inside the watch UI; the launcher remains
-generic. File titles are never included. Disabling either setting revokes the session. Reopening
-the watch, losing connectivity, or a revoked session clears cached names, link mode, and pending
+generic. File titles are omitted unless the separate filename permission is enabled. Changing
+either name permission or control permission revokes the session. Reopening the watch, losing
+connectivity, or a revoked session clears cached names/catalogues and pending
 commands. Android's own system package/settings screens can still identify installed packages.
+
+Watch control is an explicit opt-in and remains off on a fresh installation. The listener is
+restricted by Wear OS's matching application ID and signing certificate; enabling it does not
+enable the separate HTTP API or give arbitrary nearby watches access. Users without a watch
+need not configure anything. An enabled paired controller can adjust power and resume a ready
+source, so its permission should be a deliberate choice even when names stay hidden.
 
 ## Build and contribution separation
 
@@ -101,18 +148,31 @@ Before declaring physical acceptance, check on Pixel Watch 4 / Galaxy S23 Ultra:
 - Background the watch, lock the phone, restart the phone app, and force-stop it. Confirm no automatic
   playback start and useful unavailable states; reopen the phone after a force-stop if needed.
 - Toggle name visibility and control permission; verify generic defaults and session revocation.
+- Close and reopen Control with Link on and off; verify the saved choice for the same phone,
+  fresh phone-owned toggles, and no replay or automatic playback. A different phone starts unlinked.
+- Browse all five pages while another source plays. Verify that only an explicit source Play
+  selects its source; activity choices update live only if Activity already supplies playback.
+- Start, replace and cancel the timer from either device. Check pause/mute, screen lock and watch
+  disconnection; expiry stops without changing power. Test reboot and phone-process restart separately.
+- Open supported files on the phone, select aliases on the watch, verify load-stopped behavior,
+  inaccessible-file feedback, history clearing, filename permission revocation and catalogue pagination.
+- Exercise Generator Random, automatic changes and A/B speed bounds. Power linking must not link speed.
 
 Hardware checks require the user's devices; an APK build or contract test does not establish them.
 
 ## Recorded verification
 
-The combined validation build passes 83 JVM tests (43 baseline, eight phone watch-control tests,
-32 contract/client tests). The clean contribution passes 41 JVM tests without Smooth or Cowboy.
-Both phone/watch pairs build independently. Six UI instrumentation tests pass on a small round
-Wear OS 5 / API 34 emulator, including 192dp touch targets, stale/pending/disconnected controls,
-Play/Unmute states and a fully rendered three-digit value at 1.3x font scale. The overflow assertion
-was observed failing before the numeric-column fix and passing after it. Watch lint passes.
-Physical phone/watch communication and output-device checks remain pending.
+The combined validation build passes 104 JVM tests (43 baseline, 13 phone watch/history tests,
+48 contract/client/deadline tests). The clean contribution passes 62 JVM tests without Smooth or
+Cowboy. Both phone/watch pairs build independently. Fifteen watch UI checks pass on a small round
+Wear OS 5 / API 34 emulator, covering paging without mutations, persistent Link, old hosts,
+stale/pending/disconnected controls, and round-screen text bounds/48dp targets at 1.3x font scale.
+Six Android phone-adapter checks cover source semantics, Generator state, anonymous catalogues,
+recent-file load/error behavior and a real one-minute countdown with no watch polling. Emulator
+tests use no configured output devices. Watch lint passes. The Aikido scanner is unavailable.
+The user confirmed basic physical operation of the previous version on Pixel Watch 4 and Galaxy
+S23 Ultra. Version 2's physical acceptance checklist, including output-device behavior, screen lock,
+disconnects and reconnection, remains to be performed; emulator results do not establish it.
 Sources: [Data Layer overview](https://developer.android.com/training/wearables/data/overview),
 [MessageClient](https://developer.android.com/training/wearables/data/client-types),
 [watch debugging](https://developer.android.com/training/wearables/get-started/debugging),

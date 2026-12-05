@@ -23,13 +23,17 @@ object WatchControl {
     )
 }
 
-object HowlControlHost : ControlHost {
+object HowlControlHost : ExtendedControlHost {
     private val handler = RequestHandler()
+    override val authorizationEpoch: Long get() = SleepTimer.epoch.get()
 
     override fun status(): ControlStatus {
+        val sleep = SleepTimer.status()
         val current = handler.buildStatusResponse()
         val options = current.options
         val names = Prefs.watchShowNames.value
+        val source = Player.playerState.value.activePulseSource
+        val generator = Generator.generatorState.value
         return ControlStatus(
             a = ChannelStatus(options.power_a, options.power_a_limit, Prefs.powerStepA.value),
             b = ChannelStatus(options.power_b, options.power_b_limit, Prefs.powerStepB.value),
@@ -40,6 +44,16 @@ object HowlControlHost : ControlHost {
             appName = if (names) HowlApp.context.getString(R.string.app_name) else null,
             activityName = if (names && Player.playerState.value.activePulseSource === ActivityHost)
                 ActivityHost.currentActivity.value.type.displayName else null,
+            capabilities = listOf("adjust", "linked", "mute", "playback", Features.ACTIVITIES,
+                Features.TIMER, Features.FILES, Features.SEEK, Features.GENERATOR),
+            source = when (source) { ActivityHost -> "activity"; Generator -> "generator"
+                is HWLPulseSource, is FunscriptPulseSource -> "file"; else -> "other" },
+            durationSeconds = source?.duration,
+            seekable = source?.seekable == true,
+            activityId = WatchActivities.id(ActivityHost.currentActivity.value.type),
+            generator = GeneratorStatus(generator.channelAInfo.speed, generator.channelBInfo.speed,
+                Prefs.generatorAutoChange.value, Generator.SPEED_RANGE.start, Generator.SPEED_RANGE.endInclusive),
+            sleep = sleep,
         )
     }
 
@@ -60,6 +74,60 @@ object HowlControlHost : ControlHost {
             }
         }
         if (value) Player.startPlayer() else Player.stopPlayer()
+    }
+
+    override fun catalog(kind: String, offset: Int): CatalogPage {
+        val items = when (kind) {
+            "activities" -> WatchActivities.items()
+            "files" -> RecentFiles.entries().map { CatalogItem(it.id, "File ${it.number}",
+                if (Prefs.watchShowFileNames.value) it.name else null, it.available) }
+            else -> throw IllegalArgumentException()
+        }
+        return CatalogPage(kind, items.drop(offset).take(8), (offset + 8).takeIf { it < items.size })
+    }
+    override fun selectActivity(id: String) {
+        ActivityHost.setCurrentActivity(requireNotNull(WatchActivities.find(id)))
+    }
+    override fun restartActivity() { ActivityHost.setCurrentActivity(ActivityHost.currentActivity.value.type) }
+    override fun sourcePlayback(source: String, playing: Boolean) {
+        val pulseSource = when (source) { "activity" -> ActivityHost; "generator" -> Generator
+            else -> throw IllegalArgumentException() }
+        if (!playing) {
+            if (Player.playerState.value.activePulseSource === pulseSource) playback(false)
+            return
+        }
+        // Check the OS gate before touching the currently playing source.
+        val context = HowlApp.context
+        check(canStartWatchPlayback(Build.VERSION.SDK_INT, WatchControl.phoneVisible,
+            context.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(context.packageName)))
+        check(pulseSource.readyToPlay)
+        if (SleepTimer.expireIfDue()) return
+        if (Player.playerState.value.activePulseSource !== pulseSource) {
+            Player.stopPlayer()
+            Player.switchPulseSource(pulseSource)
+        }
+        try { playback(true) } catch (failure: Exception) {
+            if (Player.playerState.value.activePulseSource === pulseSource) Player.stopPlayer()
+            throw failure
+        }
+    }
+    override fun sleepTimer(minutes: Int) = SleepTimer.set(minutes)
+    override fun loadRecent(id: String) { if (!RecentFiles.load(id)) throw FileAccessRequired() }
+    override fun seek(direction: Int) {
+        val source = Player.playerState.value.activePulseSource
+        require(source?.seekable == true)
+        val position = (Player.getCurrentPosition() + direction * 10.0).coerceAtLeast(0.0)
+        Player.seek(source.duration?.let { position.coerceAtMost(it) } ?: position)
+    }
+    override fun randomGenerator() = Generator.randomise()
+    override fun automaticGenerator(value: Boolean) {
+        Prefs.generatorAutoChange.value = value
+        Prefs.generatorAutoChange.save()
+    }
+    override fun speedGenerator(channel: Int, direction: Int) {
+        val selected = Generator.getChannel(channel)
+        selected.setSpeed((selected.getInfo().speed + direction * 0.1).coerceIn(Generator.SPEED_RANGE))
+        Generator.updateInfo()
     }
 }
 

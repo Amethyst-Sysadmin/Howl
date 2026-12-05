@@ -1,5 +1,49 @@
 # Control protocol v1
 
+## Optional page capabilities (watch version 2)
+
+The existing `/control/v1` paths, JSON version and four base capabilities stay compatible.
+New hosts may implement `ExtendedControlHost` and advertise `activities`, `sleep_timer`,
+`recent_files`, `seek`, and/or `generator`. Clients must not send an extension command unless
+the corresponding capability is advertised. Older watches ignore added response fields; newer
+watches retain the original power controls with older hosts and explain unsupported pages.
+This remains a fixed-function interface, not a dashboard description or arbitrary preference API.
+
+Additional request fields are `target` (source/catalogue kind), `item` (opaque host-issued ID),
+`offset` (catalogue offset), and `minutes` (timer duration). Added commands:
+
+| Command | Arguments and behavior |
+| --- | --- |
+| `CATALOG` | `target`: `activities` or `files`; `offset`: 0..1000. Read-only, up to eight entries per page. |
+| `SELECT_ACTIVITY` | `item`: opaque activity ID. Updates the prepared/current activity without selecting its source. |
+| `RESTART_ACTIVITY` | Restarts the prepared/current activity; never selects or starts its source. |
+| `SOURCE_PLAYBACK` | `target`: `activity` or `generator`; explicit `value`. Play selects and starts that source; Pause affects it only if it is the active source. |
+| `SLEEP_TIMER` | `minutes`: 1..300 starts/replaces a phone-owned countdown; 0 cancels. Never starts playback. |
+| `LOAD_FILE` | `item`: opaque recent-file ID. Loads stopped; no implicit Play. |
+| `SEEK` | `direction`: -1/+1, seeking ten seconds within the active source's bounds where supported. |
+| `GENERATOR_RANDOM` | Randomizes the configured generator once without selecting its source. |
+| `GENERATOR_AUTO` | Explicit `value` for automatic parameter changes. |
+| `GENERATOR_SPEED` | `channel`: 0/1; `direction`: -1/+1. Moves that channel 0.1 repetitions/sec within host limits. Power linking does not apply. |
+
+Status adds `source` (`activity`, `generator`, `file`, or `other`), optional `durationSeconds`,
+`seekable`, opaque `activityId`, optional `generator` (A/B speeds, automatic flag, speed bounds),
+and optional `sleep` (selected minutes, remaining seconds or null, expired flag).
+Catalogue responses add `catalog`: kind, items (ID, stable anonymous alias, optional name,
+availability), and optional `nextOffset`. Do not put URIs, paths or descriptive enum IDs into
+anonymous entries. The normal 8192-byte message limit still applies.
+
+All new mutations require fresh single-use grants and follow the existing sequence, debounce,
+duplicate and no-retry rules. Read-only catalogue requests do not advance the mutation barrier.
+Added errors are `unsupported` and `file_access`; never put private filenames into errors.
+Hosts increment `authorizationEpoch` on timer expiry or an equivalent host-side stop. The engine
+evaluates status and clears previous grants/cached responses when this changes, preventing a
+previously authorized delayed Play from undoing the stop.
+
+The watch saves only its Link preference, scoped to the paired phone node, outside session state.
+Restoring this preference sends nothing. Phone-owned toggles always come from fresh status;
+there is no state-restoration command. Catalogues and names are cleared when a session closes or
+is revoked. New privacy permissions must revoke the current session on change.
+
 This is a small fixed-function controller contract, not a dashboard or scripting format. Reuse the
 `controller-core` Android library and the watch source, implement `ControlHost`, and build the watch
 with the same application ID and signing certificate as your own Android host. One shared watch
@@ -70,7 +114,7 @@ commands. A mutation without acknowledgement is **unconfirmed**, never presumed 
 require a new status request before enabling adjustments. Poll once per second only while visible.
 
 Errors are generic codes: `version`, `invalid`, `disabled`, `session`, `sequence`, `id_conflict`,
-`expired`, `not_ready`, `unavailable`. Transport send success is not application acknowledgement.
+`expired`, `not_ready`, `unavailable`, `unsupported`, `file_access`. Transport send success is not application acknowledgement.
 Reconnect with a new session and fresh snapshot; never replay old commands. Leaving the watch or
 losing its connection leaves phone playback unchanged. The contract confirms host state, not
 physical output or guaranteed emergency delivery.

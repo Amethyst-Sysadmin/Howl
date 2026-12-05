@@ -208,6 +208,7 @@ object Prefs {
     // Player settings
     val watchControl = register("watch_control", false, BooleanAdapter)
     val watchShowNames = register("watch_show_names", false, BooleanAdapter)
+    val watchShowFileNames = register("watch_show_file_names", false, BooleanAdapter)
 
     val playerRemoteLatency = register("player_remote_latency", 0.2f, FloatAdapter)
     val playerPlaybackSpeed = register("player_playback_speed", 1.0f, FloatAdapter)

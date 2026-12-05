@@ -33,7 +33,8 @@ class ControlActivity : ComponentActivity() {
         model = ViewModelProvider(this)[ControlViewModel::class.java]
         setContent {
             val state by model.ui.collectAsStateWithLifecycle()
-            MaterialTheme { ControlScreen(state, model::adjust, model::linked, model::mute, model::playback) }
+            MaterialTheme { ControllerPages(state, model::adjust, model::linked, model::mute,
+                model::playback, { model.stopPlayback() }, model::page, model::catalog, model::action) }
         }
     }
     override fun onStart() { super.onStart(); model.start() }
@@ -42,18 +43,20 @@ class ControlActivity : ComponentActivity() {
 
 @Composable
 fun ControlScreen(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> Unit,
-                  mute: () -> Unit, playback: () -> Unit) {
+                  mute: () -> Unit, playback: () -> Unit, embedded: Boolean = false) {
     val status = state.status
     val canAdjust = state.fresh && !state.pending
     // Keep the widest controls near the equator; top/bottom text stays within the round inset.
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("controller"), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(184.dp)) {
+            if (!embedded) {
             Text(status?.appName ?: "Control", fontSize = 11.sp, lineHeight = 12.sp, maxLines = 1,
                 modifier = Modifier.widthIn(max = 96.dp),
                 overflow = TextOverflow.Ellipsis)
             Text(state.message, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1,
                 modifier = Modifier.widthIn(max = 112.dp), overflow = TextOverflow.Ellipsis,
                 color = if (state.fresh) Color(0xFF7DE4D4) else Color(0xFFFFC476))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column {
                     PowerRow("A", status?.a?.power, status?.a?.limit, canAdjust,
@@ -68,7 +71,7 @@ fun ControlScreen(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> U
                     ChainIcon(state.linked)
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (!embedded) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Button(onClick = mute, contentPadding = PaddingValues(4.dp), enabled = state.reachable &&
                     (!state.fresh || status?.muted != true || !state.pending),
                     modifier = Modifier.width(74.dp).height(48.dp)) {
@@ -85,7 +88,7 @@ fun ControlScreen(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> U
                     Text(if (state.fresh && status?.playing == false) "Play" else "Stop", fontSize = 12.sp)
                 }
             }
-            Text(when {
+            if (!embedded) Text(when {
                 status?.autoIncrease == true -> "Auto increase on"
                 status?.activityName != null -> status.activityName.orEmpty()
                 state.pending -> "Awaiting phone"

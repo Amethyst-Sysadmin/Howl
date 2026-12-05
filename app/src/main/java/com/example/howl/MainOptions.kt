@@ -270,6 +270,7 @@ fun MainOptionsPanel(
             )
         }
 
+        SleepTimerButton()
         // Wrap the remaining controls in a Column to restore standard 16.dp padding
         Column(
             modifier = Modifier.padding(horizontal = 16.dp)

@@ -21,6 +21,8 @@ data class WatchUiState(
     val pending: Boolean = false,
     val linked: Boolean = false,
     val message: String = "Connecting",
+    val catalogs: Map<String, CatalogPage> = emptyMap(),
+    val entry: Int = 0,
 )
 
 class ControlViewModel(application: Application) : AndroidViewModel(application), MessageClient.OnMessageReceivedListener {
@@ -32,9 +34,14 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     private var peer: String? = null
     private var job: Job? = null
     private var generation = 0
+    private val preferences = WatchPreferences(application)
+    private var catalogKind: String? = null
+    private var entry = 0
 
     fun start() {
         if (job != null) return
+        entry++
+        catalogKind = null
         generation++
         val activeGeneration = generation
         job = viewModelScope.launch {
@@ -88,10 +95,28 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
         publish()
     }
 
-    fun linked() { client.setLinked(!client.linked); publish() }
+    fun linked() {
+        val node = peer ?: return
+        if (!client.fresh) return
+        client.setLinked(!client.linked)
+        preferences.setLinked(node, client.linked)
+        publish()
+    }
     fun adjust(channel: Int, direction: Int) { client.adjust(channel, direction)?.let { send(it, generation) } }
     fun mute() { client.mute(if (client.fresh) client.status?.muted != true else true)?.let { send(it, generation) } }
     fun playback() { client.playback(if (client.fresh) client.status?.playing != true else false)?.let { send(it, generation) } }
+    fun stopPlayback() { client.playback(false)?.let { send(it, generation) } }
+    fun action(command: Command, target: String = "", item: String = "", value: Boolean? = null,
+               channel: Int = 0, direction: Int = 0, minutes: Int = 0) {
+        client.action(command, target, item, value, channel, direction, minutes)?.let { send(it, generation) }
+    }
+    fun page(page: Int) {
+        catalogKind = when (page) { 1 -> "activities"; 3 -> "files"; else -> null }
+        catalogKind?.let { catalog(it) }
+    }
+    fun catalog(kind: String, offset: Int = 0) {
+        client.catalog(kind, offset)?.let { send(it, generation) }
+    }
 
     private fun send(request: ControlRequest, sentGeneration: Int) {
         val node = peer ?: return
@@ -114,14 +139,17 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
         }.getOrNull() ?: return
         viewModelScope.launch {
             client.receive(response)
+            peer?.let { client.restoreLinkedPreference(preferences.linked(it)) }
             publish()
+            catalogKind?.takeIf { it !in client.catalogs }?.let { catalog(it) }
         }
     }
 
     private fun publish() {
         mutableUi.value = WatchUiState(client.status, peer != null && client.connectedSession,
             client.fresh, client.pending != null, client.linked,
-            if (client.connectedSession && !client.fresh) "Stale feedback" else client.notice)
+            if (client.connectedSession && !client.fresh) "Stale feedback" else client.notice,
+            client.catalogs.toMap(), entry)
     }
 
     override fun onCleared() { stop() }

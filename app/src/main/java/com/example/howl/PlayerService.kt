@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +29,24 @@ import kotlin.time.Duration.Companion.seconds
 class PlayerService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var playerJob: Job? = null
+    private var timerWakeLock: PowerManager.WakeLock? = null
+    private var timerWakeDeadline: Long? = null
+
+    /** Only timed playback needs this guard; it never keeps the screen lit. */
+    @Synchronized private fun updateTimerWakeLock(deadline: Long?) {
+        if (deadline == timerWakeDeadline && (deadline == null || timerWakeLock?.isHeld == true)) return
+        timerWakeLock?.let { if (it.isHeld) it.release() }
+        timerWakeLock = null
+        timerWakeDeadline = deadline
+        if (deadline != null) {
+            val timeout = (deadline - SystemClock.elapsedRealtime() + 1000L).coerceIn(1000L, 18_001_000L)
+            timerWakeLock = getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:sleep-timer").apply {
+                    setReferenceCounted(false)
+                    acquire(timeout)
+                }
+        }
+    }
 
     companion object {
         const val NOTIFICATION_CHANNEL_ID = "PlayerServiceChannel"
@@ -51,6 +71,7 @@ class PlayerService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         serviceScope.cancel()
+        updateTimerWakeLock(null)
         HLog.v(TAG, "Player service ended")
     }
 
@@ -122,6 +143,8 @@ class PlayerService : Service() {
                 var lastAdjustedTime: Double? = null
                 val maxDurationNanos = MAX_PLAYBACK_DURATION.inWholeNanoseconds
                 while (isActive) {
+                    if (SleepTimer.expireIfDue()) break
+                    updateTimerWakeLock(SleepTimer.deadlineMillis())
                     nextTickNanos += MAIN_LOOP_INTERVAL_NANOS
                     //val startTime = System.nanoTime()
                     //Log.d(TAG, "Player loop start time=$currentTime")
@@ -220,6 +243,7 @@ class PlayerService : Service() {
                 // Normal cancellation
                 HLog.v(TAG, "Foreground service cancelled")
             } finally {
+                updateTimerWakeLock(null)
                 stopSelf()
             }
         }

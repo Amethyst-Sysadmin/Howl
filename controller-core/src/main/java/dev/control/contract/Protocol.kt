@@ -15,7 +15,27 @@ object ControlProtocol {
 }
 
 @Serializable
-enum class Command { OPEN, STATUS, ADJUST, MUTE, PLAYBACK, CLOSE }
+enum class Command {
+    OPEN, STATUS, ADJUST, MUTE, PLAYBACK, CLOSE,
+    CATALOG, SELECT_ACTIVITY, RESTART_ACTIVITY, SOURCE_PLAYBACK, SLEEP_TIMER,
+    LOAD_FILE, SEEK, GENERATOR_RANDOM, GENERATOR_AUTO, GENERATOR_SPEED
+}
+
+object Features {
+    const val ACTIVITIES = "activities"
+    const val TIMER = "sleep_timer"
+    const val FILES = "recent_files"
+    const val SEEK = "seek"
+    const val GENERATOR = "generator"
+    fun required(command: Command): String? = when (command) {
+        Command.SELECT_ACTIVITY, Command.RESTART_ACTIVITY -> ACTIVITIES
+        Command.SLEEP_TIMER -> TIMER
+        Command.LOAD_FILE -> FILES
+        Command.SEEK -> SEEK
+        Command.GENERATOR_RANDOM, Command.GENERATOR_AUTO, Command.GENERATOR_SPEED -> GENERATOR
+        else -> null
+    }
+}
 
 @Serializable
 data class ControlRequest(
@@ -29,6 +49,10 @@ data class ControlRequest(
     val direction: Int = 0,
     val linked: Boolean = false,
     val value: Boolean? = null,
+    val target: String = "",
+    val item: String = "",
+    val offset: Int = 0,
+    val minutes: Int = 0,
 )
 
 @Serializable
@@ -46,7 +70,28 @@ data class ControlStatus(
     val appName: String? = null,
     val activityName: String? = null,
     val capabilities: List<String> = listOf("adjust", "linked", "mute", "playback"),
+    val source: String = "other",
+    val durationSeconds: Double? = null,
+    val seekable: Boolean = false,
+    val activityId: String? = null,
+    val generator: GeneratorStatus? = null,
+    val sleep: SleepStatus? = null,
 )
+
+@Serializable
+data class GeneratorStatus(val speedA: Double, val speedB: Double, val automatic: Boolean,
+                           val minSpeed: Double = 0.1, val maxSpeed: Double = 2.0)
+
+@Serializable
+data class SleepStatus(val selectedMinutes: Int = 30, val remainingSeconds: Long? = null,
+                       val expired: Boolean = false)
+
+@Serializable
+data class CatalogItem(val id: String, val alias: String, val name: String? = null,
+                       val available: Boolean = true)
+
+@Serializable
+data class CatalogPage(val kind: String, val items: List<CatalogItem>, val nextOffset: Int? = null)
 
 @Serializable
 data class ControlResponse(
@@ -57,6 +102,7 @@ data class ControlResponse(
     val grant: String = "",
     val status: ControlStatus? = null,
     val error: String? = null,
+    val catalog: CatalogPage? = null,
 )
 
 /** Called serially by the host on its application thread. Never return sensitive names by default. */
@@ -65,7 +111,25 @@ interface ControlHost {
     fun adjust(channel: Int, direction: Int, linked: Boolean)
     fun mute(value: Boolean)
     fun playback(value: Boolean)
+    /** Changes invalidate authorizations issued before a host-side stop (e.g. timer expiry). */
+    val authorizationEpoch: Long get() = 0L
 }
+
+/** Optional, fixed-function extension. Base v1 hosts remain source/wire compatible. */
+interface ExtendedControlHost : ControlHost {
+    fun catalog(kind: String, offset: Int): CatalogPage
+    fun selectActivity(id: String)
+    fun restartActivity()
+    fun sourcePlayback(source: String, playing: Boolean)
+    fun sleepTimer(minutes: Int) // 0 cancels; 1..300 arms/replaces; never starts playback.
+    fun loadRecent(id: String)
+    fun seek(direction: Int)
+    fun randomGenerator()
+    fun automaticGenerator(value: Boolean)
+    fun speedGenerator(channel: Int, direction: Int)
+}
+
+class FileAccessRequired : RuntimeException()
 
 /** Equal movement preserves the existing offset. A limit blocks both channels together. */
 fun linkedPowers(a: ChannelStatus, b: ChannelStatus, channel: Int, direction: Int): Pair<Int, Int> {

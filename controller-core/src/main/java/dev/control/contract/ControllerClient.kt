@@ -14,6 +14,7 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
     private var lastTap = Long.MIN_VALUE / 2
     private var grant = ""
     private val sent = linkedMapOf<String, Pair<ControlRequest, Long>>()
+    val catalogs = mutableMapOf<String, CatalogPage>()
     val fresh: Boolean get() = sampledAt?.let { clock() - it < ControlProtocol.FRESH_MS } == true
     val connectedSession: Boolean get() = session.isNotEmpty() && revision >= 0
 
@@ -25,6 +26,7 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
         pending = null
         linked = false
         sent.clear()
+        catalogs.clear()
         // Clear opt-in names too: stale cached names must not survive a revoked privacy setting.
         status = null
         notice = message
@@ -42,12 +44,34 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
     }
 
     fun setLinked(value: Boolean) { if (fresh) linked = value }
+    /** Restore a local preference only. This never authorizes or transmits a mutation. */
+    fun restoreLinkedPreference(value: Boolean) { linked = value }
     fun closeRequest(): ControlRequest? = if (connectedSession) request(Command.CLOSE) else null
 
     fun adjust(channel: Int, direction: Int): ControlRequest? = mutate(Command.ADJUST,
         channel = channel, direction = direction)
     fun mute(value: Boolean): ControlRequest? = mutate(Command.MUTE, value = value)
     fun playback(value: Boolean): ControlRequest? = mutate(Command.PLAYBACK, value = value)
+
+    fun catalog(kind: String, offset: Int = 0): ControlRequest? {
+        val capability = if (kind == "activities") Features.ACTIVITIES else Features.FILES
+        if (!fresh || pending != null || capability !in status?.capabilities.orEmpty() ||
+            sent.values.any { it.first.command == Command.CATALOG }) return null
+        return record(ControlRequest(token(), session = session, sequence = sequence++,
+            command = Command.CATALOG, target = kind, offset = offset))
+    }
+
+    fun action(command: Command, target: String = "", item: String = "", value: Boolean? = null,
+               channel: Int = 0, direction: Int = 0, minutes: Int = 0): ControlRequest? {
+        val feature = if (command == Command.SOURCE_PLAYBACK) {
+            if (target == "activity") Features.ACTIVITIES else Features.GENERATOR
+        } else Features.required(command)
+        if (feature == null || feature !in status?.capabilities.orEmpty()) return null
+        val result = mutate(command, channel, direction, value) ?: return null
+        val expanded = result.copy(target = target, item = item, minutes = minutes)
+        sent[result.id] = expanded to clock()
+        return expanded
+    }
 
     private fun mutate(command: Command, channel: Int = 0, direction: Int = 0,
                        value: Boolean? = null): ControlRequest? {
@@ -70,8 +94,12 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
                         value: Boolean? = null): ControlRequest {
         val result = ControlRequest(token(), session = session, sequence = sequence++, grant = grant,
             command = command, channel = channel, direction = direction, linked = linked, value = value)
-        sent[result.id] = result to clock()
-        return result
+        return record(result)
+    }
+
+    private fun record(request: ControlRequest): ControlRequest {
+        sent[request.id] = request to clock()
+        return request
     }
 
     fun tick() {
@@ -98,7 +126,9 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
             notice = when (response.error) {
                 null -> "Confirmed"
                 "not_ready" -> "Select a source on phone"
-                "unavailable" -> if (request.command == Command.PLAYBACK && request.value == true)
+                "file_access" -> "Open file on phone"
+                "unsupported" -> "Update phone app"
+                "unavailable" -> if (request.command in listOf(Command.PLAYBACK, Command.SOURCE_PLAYBACK) && request.value == true)
                     "Open phone to resume" else "Phone unavailable"
                 else -> "Command rejected"
             }
@@ -106,6 +136,11 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
         if (response.revision <= revision || response.status == null || sentAt < minimumSampleTime) return
         revision = response.revision
         status = response.status
+        response.catalog?.let { page ->
+            val previous = catalogs[page.kind]
+            catalogs[page.kind] = if (request.offset > 0 && previous != null)
+                page.copy(items = (previous.items + page.items).distinctBy { it.id }) else page
+        }
         grant = response.grant
         sampledAt = sentAt
         if (request.command == Command.OPEN) notice = "Connected"
