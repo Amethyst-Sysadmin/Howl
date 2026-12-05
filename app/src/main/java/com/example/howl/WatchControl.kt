@@ -23,15 +23,24 @@ object WatchControl {
     )
 }
 
-object HowlControlHost : ExtendedControlHost {
+object HowlControlHost : ExtendedControlHost, WatchOptionsHost {
     private val handler = RequestHandler()
-    override val authorizationEpoch: Long get() = SleepTimer.epoch.get()
+    override val authorizationEpoch: Long get() = SleepTimer.epoch.get() + WatchDisplay.epoch
+    override fun watchView(view: String, page: Int) = WatchDisplay.view(view, page)
+    override fun watchClosed() = WatchDisplay.close()
+    override fun setDisplay(mode: DisplayMode) = WatchDisplay.set(mode)
+    override fun setActivityProbability(percent: Int) {
+        require(percent in 0..100)
+        Prefs.activityChangeProbability.value = percent / 100f
+        Prefs.activityChangeProbability.save()
+    }
 
     override fun status(): ControlStatus {
         val sleep = SleepTimer.status()
         val current = handler.buildStatusResponse()
         val options = current.options
-        val names = Prefs.watchShowNames.value
+        val display = WatchDisplay.status()
+        val names = WatchDisplay.showsNames()
         val source = Player.playerState.value.activePulseSource
         val generator = Generator.generatorState.value
         return ControlStatus(
@@ -45,7 +54,8 @@ object HowlControlHost : ExtendedControlHost {
             activityName = if (names && Player.playerState.value.activePulseSource === ActivityHost)
                 ActivityHost.currentActivity.value.type.displayName else null,
             capabilities = listOf("adjust", "linked", "mute", "playback", Features.ACTIVITIES,
-                Features.TIMER, Features.FILES, Features.SEEK, Features.GENERATOR),
+                Features.TIMER, Features.FILES, Features.SEEK, Features.GENERATOR,
+                Features.DISPLAY, Features.ACTIVITY_PROBABILITY),
             source = when (source) { ActivityHost -> "activity"; Generator -> "generator"
                 is HWLPulseSource, is FunscriptPulseSource -> "file"; else -> "other" },
             durationSeconds = source?.duration,
@@ -54,6 +64,9 @@ object HowlControlHost : ExtendedControlHost {
             generator = GeneratorStatus(generator.channelAInfo.speed, generator.channelBInfo.speed,
                 Prefs.generatorAutoChange.value, Generator.SPEED_RANGE.start, Generator.SPEED_RANGE.endInclusive),
             sleep = sleep,
+            display = display,
+            activityProbability = kotlin.math.round(Prefs.activityChangeProbability.value * 100).toInt().coerceIn(0, 100),
+            catalogRevision = RecentFiles.changes.value.toLong() * 1_000_000L + WatchDisplay.epoch,
         )
     }
 
@@ -80,10 +93,10 @@ object HowlControlHost : ExtendedControlHost {
         val items = when (kind) {
             "activities" -> WatchActivities.items()
             "files" -> RecentFiles.entries().map { CatalogItem(it.id, "File ${it.number}",
-                if (Prefs.watchShowFileNames.value) it.name else null, it.available) }
+                if (WatchDisplay.showsNames()) it.name else null, it.available) }
             else -> throw IllegalArgumentException()
         }
-        return CatalogPage(kind, items.drop(offset).take(8), (offset + 8).takeIf { it < items.size })
+        return CatalogPage(kind, items.drop(offset))
     }
     override fun selectActivity(id: String) {
         ActivityHost.setCurrentActivity(requireNotNull(WatchActivities.find(id)))

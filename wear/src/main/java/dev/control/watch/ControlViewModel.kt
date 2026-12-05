@@ -23,6 +23,7 @@ data class WatchUiState(
     val message: String = "Connecting",
     val catalogs: Map<String, CatalogPage> = emptyMap(),
     val entry: Int = 0,
+    val catalogErrors: Set<String> = emptySet(),
 )
 
 class ControlViewModel(application: Application) : AndroidViewModel(application), MessageClient.OnMessageReceivedListener {
@@ -110,9 +111,13 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
                channel: Int = 0, direction: Int = 0, minutes: Int = 0) {
         client.action(command, target, item, value, channel, direction, minutes)?.let { send(it, generation) }
     }
+    fun option(command: Command, percent: Int, mode: DisplayMode?) {
+        client.action(command, percent = percent, displayMode = mode)?.let { send(it, generation) }
+    }
     fun page(page: Int) {
         catalogKind = when (page) { 1 -> "activities"; 3 -> "files"; else -> null }
-        catalogKind?.let { catalog(it) }
+        client.showPage(page)
+        if (peer != null) send(client.poll(), generation) else publish()
     }
     fun catalog(kind: String, offset: Int = 0) {
         client.catalog(kind, offset)?.let { send(it, generation) }
@@ -141,7 +146,11 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
             client.receive(response)
             peer?.let { client.restoreLinkedPreference(preferences.linked(it)) }
             publish()
-            catalogKind?.takeIf { it !in client.catalogs }?.let { catalog(it) }
+            catalogKind?.takeIf { it !in client.catalogErrors }?.let { kind ->
+                val page = client.catalogs[kind]
+                if (page == null) catalog(kind)
+                else page.nextOffset?.let { catalog(kind, it) }
+            }
         }
     }
 
@@ -149,7 +158,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
         mutableUi.value = WatchUiState(client.status, peer != null && client.connectedSession,
             client.fresh, client.pending != null, client.linked,
             if (client.connectedSession && !client.fresh) "Stale feedback" else client.notice,
-            client.catalogs.toMap(), entry)
+            client.catalogs.toMap(), entry, client.catalogErrors.toSet())
     }
 
     override fun onCleared() { stop() }

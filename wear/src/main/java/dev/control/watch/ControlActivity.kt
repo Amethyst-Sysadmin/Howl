@@ -34,7 +34,8 @@ class ControlActivity : ComponentActivity() {
         setContent {
             val state by model.ui.collectAsStateWithLifecycle()
             MaterialTheme { ControllerPages(state, model::adjust, model::linked, model::mute,
-                model::playback, { model.stopPlayback() }, model::page, model::catalog, model::action) }
+                model::playback, { model.stopPlayback() }, model::page, model::catalog, model::action,
+                model::option, { finish() }) }
         }
     }
     override fun onStart() { super.onStart(); model.start() }
@@ -125,11 +126,17 @@ private fun PowerRow(label: String, power: Int?, limit: Int?, enabled: Boolean,
 private fun ChainIcon(linked: Boolean) {
     val tint = if (linked) Color(0xFF7DE4D4) else Color.Gray
     Canvas(Modifier.size(22.dp)) {
-        val stroke = Stroke(width = 2.dp.toPx())
-        drawRoundRect(tint, Offset(0f, size.height * .15f), Size(size.width * .65f, size.height * .4f),
-            androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()), style = stroke)
-        drawRoundRect(tint, Offset(size.width * .35f, size.height * .45f), Size(size.width * .65f, size.height * .4f),
-            androidx.compose.ui.geometry.CornerRadius(5.dp.toPx()), style = stroke)
+        val width = 2.dp.toPx()
+        // Overlapping diagonal links; erase a short crossing before drawing the overpass.
+        val radius = androidx.compose.ui.geometry.CornerRadius(5.dp.toPx())
+        drawRoundRect(tint, Offset(size.width * .03f, size.height * .12f),
+            Size(size.width * .66f, size.height * .45f), radius, style = Stroke(width))
+        drawRoundRect(tint, Offset(size.width * .31f, size.height * .43f),
+            Size(size.width * .66f, size.height * .45f), radius, style = Stroke(width))
+        val start = Offset(size.width * .37f, size.height * .48f)
+        val end = Offset(size.width * .63f, size.height * .48f)
+        drawLine(Color.Black, start, end, width * 2.5f, StrokeCap.Round)
+        drawLine(tint, start, end, width, StrokeCap.Round)
         if (!linked) drawLine(tint, Offset(size.width, 0f), Offset(0f, size.height), 2.dp.toPx(), StrokeCap.Round)
     }
 }

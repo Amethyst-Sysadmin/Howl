@@ -99,5 +99,5 @@ object WatchActivities {
     fun alias(type: ActivityType): String { all(); return "Activity ${number(type)}" }
     fun find(id: String) = all().find { "activity-${it.second}" == id }?.first
     fun items() = all().map { (type, number) -> CatalogItem("activity-$number", "Activity $number",
-        if (Prefs.watchShowNames.value) type.displayName.take(80) else null) }
+        if (WatchDisplay.showsNames()) type.displayName.take(80) else null) }
 }

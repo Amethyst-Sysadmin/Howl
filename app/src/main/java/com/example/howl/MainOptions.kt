@@ -4,6 +4,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -270,7 +271,7 @@ fun MainOptionsPanel(
             )
         }
 
-        SleepTimerButton()
+        Box(Modifier.padding(horizontal = 16.dp)) { SleepTimerButton() }
         // Wrap the remaining controls in a Column to restore standard 16.dp padding
         Column(
             modifier = Modifier.padding(horizontal = 16.dp)

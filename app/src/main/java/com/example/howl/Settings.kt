@@ -279,8 +279,6 @@ fun RemoteAccessSettingsPanel(
     val remoteAccess by Prefs.remoteAccess.collectAsStateWithLifecycle()
     val remoteAPIKey by Prefs.remoteAPIKey.collectAsStateWithLifecycle()
     val watchControl by Prefs.watchControl.collectAsStateWithLifecycle()
-    val watchShowNames by Prefs.watchShowNames.collectAsStateWithLifecycle()
-    val watchShowFileNames by Prefs.watchShowFileNames.collectAsStateWithLifecycle()
 
     val localNetworkPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
         arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK)
@@ -298,21 +296,7 @@ fun RemoteAccessSettingsPanel(
                 WatchControl.engine.revoke()
             }
         )
-        SwitchWithLabel(
-            label = "Show app and activity names on watch",
-            checked = watchShowNames,
-            onCheckedChange = {
-                Prefs.watchShowNames.value = it
-                Prefs.watchShowNames.save()
-                WatchControl.engine.revoke()
-            }
-        )
-        SwitchWithLabel(label = "Show filenames on watch", checked = watchShowFileNames,
-            onCheckedChange = {
-                Prefs.watchShowFileNames.value = it
-                Prefs.watchShowFileNames.save()
-                WatchControl.engine.revoke()
-            })
+        if (watchControl) WatchDisplayButton()
         Text("Watch control uses Wear OS services, including an encrypted Google relay when needed. " +
              "Losing the watch connection leaves phone playback running. Network remote access below is separate.",
              style = MaterialTheme.typography.bodySmall,

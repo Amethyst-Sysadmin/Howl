@@ -2,6 +2,9 @@ package dev.control.watch
 
 import android.graphics.Bitmap
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
@@ -23,18 +26,25 @@ class ControllerPagesTest {
         muted = true, playing = true, ready = true, source = "activity", seekable = true,
         activityId = "opaque", sleep = SleepStatus(), generator = GeneratorStatus(0.5, 1.0, true),
         capabilities = listOf("adjust", "linked", "mute", "playback", Features.ACTIVITIES,
-            Features.TIMER, Features.FILES, Features.SEEK, Features.GENERATOR))
+            Features.TIMER, Features.FILES, Features.SEEK, Features.GENERATOR, Features.DISPLAY,
+            Features.ACTIVITY_PROBABILITY), activityProbability = 50, display = DisplayStatus(temporaryAvailable = true))
     private fun render(value: ControlStatus = status, fresh: Boolean = true, large: Boolean = false) {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, if (large) 1.3f else 1f)) {
                 MaterialTheme {
-                    ControllerPages(WatchUiState(value, true, fresh, linked = true, message = "Connected",
+                    val live = remember { mutableStateOf(value) }
+                    ControllerPages(WatchUiState(live.value, true, fresh, linked = true, message = "Connected",
                         catalogs = mapOf("activities" to CatalogPage("activities", listOf(CatalogItem("opaque", "Activity 1"))),
                             "files" to CatalogPage("files", listOf(CatalogItem("file", "File 1"))))),
                         { _, _ -> commands += Command.ADJUST }, {}, { commands += Command.MUTE },
                         { commands += Command.PLAYBACK }, { commands += Command.PLAYBACK }, {}, { _, _ -> },
-                        { command, _, _, _, _, _, _ -> commands += command })
+                        { command, _, _, _, _, _, _ -> commands += command },
+                        { command, percent, mode ->
+                            commands += command
+                            live.value = if (mode != null) live.value.copy(display = DisplayStatus(mode, true))
+                                else live.value.copy(activityProbability = percent)
+                        }, { commands += Command.CLOSE })
                 }
             }
         }
@@ -124,9 +134,63 @@ class ControllerPagesTest {
         compose.onNodeWithText("Activity  2/5").assertIsDisplayed()
         compose.runOnIdle { assertTrue(commands.isEmpty()) }
     }
-    private fun screenshot(name: String) {
+    @Test fun middleSwipesWrapBothDirectionsWithoutCommands() {
+        render()
+        compose.onNodeWithTag("pages").performTouchInput {
+            swipe(Offset(width * .2f, centerY), Offset(width * .98f, centerY))
+        }
         compose.waitForIdle()
-        val bitmap = compose.onNodeWithTag("pages").captureToImage().asAndroidBitmap()
+        compose.runOnIdle { assertTrue("Middle swipe must not dismiss: $commands", commands.isEmpty()) }
+        compose.onNodeWithText("Generator  5/5").assertIsDisplayed()
+        next()
+        compose.onNodeWithText("Power  1/5").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(commands.isEmpty()) }
+    }
+    @Test fun leftEdgeSwipeDismissesInsteadOfWrapping() {
+        render()
+        compose.onNodeWithTag("pages").performTouchInput {
+            swipe(Offset(width * .01f, centerY), Offset(width * .95f, centerY))
+        }
+        compose.waitForIdle()
+        compose.runOnIdle { assertEquals(listOf(Command.CLOSE), commands) }
+    }
+    @Test fun probabilityUsesHundredthsAndDoesNotSendPlayback() {
+        render(); next()
+        compose.onNodeWithContentDescription("Increase random change probability").performScrollTo().performClick()
+        compose.onNodeWithText("0.51").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Decrease random change probability").performClick()
+        compose.onNodeWithText("0.50").assertIsDisplayed()
+        compose.runOnIdle { assertEquals(listOf(Command.ACTIVITY_PROBABILITY, Command.ACTIVITY_PROBABILITY), commands) }
+    }
+    @Test fun discreetFooterCyclesConfirmedStatesAndListHasNoBatchButtons() {
+        render(); next()
+        compose.onNodeWithText("More").assertDoesNotExist()
+        compose.onNodeWithText("Refresh list").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Discreet, names hidden. Show names temporarily").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Names temporarily shown. Always show names").performClick()
+        compose.onNodeWithText("Always Show 🔒").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Always Show, locked. Hide names").performClick()
+        compose.runOnIdle { assertEquals(List(3) { Command.DISPLAY_MODE }, commands) }
+        screenshot("pages-discreet.png")
+    }
+    @Test fun largerSleepHeadingFitsSmallRoundDisplayAtLargeText() {
+        render(large = true); next(); next()
+        compose.onNodeWithText("Stop in:").assertIsDisplayed()
+        compose.onNodeWithText("Stop").assertIsDisplayed()
+        compose.onNodeWithText("Unmute").assertIsDisplayed()
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        val text = compose.onNodeWithText("Sleep timer  3/5", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        for (corner in listOf(text.topLeft, text.topRight, text.bottomLeft, text.bottomRight)) {
+            assertTrue("Larger sleep heading fits the round display", hypot((corner.x-root.center.x).toDouble(),
+                (corner.y-root.center.y).toDouble()) <= root.width / 2)
+        }
+        screenshot("pages-sleep-large.png")
+    }
+    private fun screenshot(name: String) {
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.waitForIdle()
+        // Capture the composed scene after pager/ripple animation, including round-screen insets.
+        val bitmap = InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()
         val dir = InstrumentationRegistry.getInstrumentation().targetContext.getExternalFilesDir(null)!!
         File(dir, name).outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }

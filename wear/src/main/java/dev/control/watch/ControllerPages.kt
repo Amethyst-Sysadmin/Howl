@@ -13,6 +13,16 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.wear.compose.foundation.BasicSwipeToDismissBox
+import androidx.wear.compose.foundation.GestureInclusion
+import androidx.wear.compose.foundation.edgeSwipeToDismiss
+import androidx.wear.compose.foundation.rememberSwipeToDismissBoxState
 import androidx.wear.compose.foundation.pager.HorizontalPager
 import androidx.wear.compose.foundation.pager.rememberPagerState
 import androidx.wear.compose.material3.*
@@ -25,63 +35,104 @@ typealias PageAction = (Command, String, String, Boolean?, Int, Int, Int) -> Uni
 @Composable
 fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> Unit,
                     mute: () -> Unit, playback: () -> Unit, stop: () -> Unit,
-                    pageChanged: (Int) -> Unit, catalog: (String, Int) -> Unit, action: PageAction) {
-    val pager = rememberPagerState(pageCount = { 5 })
+                    pageChanged: (Int) -> Unit, catalog: (String, Int) -> Unit, action: PageAction,
+                    option: (Command, Int, DisplayMode?) -> Unit = { _, _, _ -> }, exit: () -> Unit = {}) {
+    val pager = rememberPagerState(initialPage = 5000, pageCount = { 10001 })
+    val currentPage = pager.currentPage % 5
+    val dismiss = rememberSwipeToDismissBoxState()
+    val edgeGestures = remember { object : GestureInclusion {
+        override fun ignoreGestureStart(offset: Offset, layoutCoordinates: LayoutCoordinates) =
+            offset.x < layoutCoordinates.size.width * .12f
+    } }
     val scope = rememberCoroutineScope()
     val labels = listOf("Power", "Activity", "Sleep timer", "Player", "Generator")
-    LaunchedEffect(state.entry) { pager.scrollToPage(0) }
-    LaunchedEffect(pager.settledPage) { pageChanged(pager.settledPage) }
+    LaunchedEffect(state.entry) { pager.scrollToPage(5000) }
+    LaunchedEffect(pager.currentPage, pager.isScrollInProgress, state.entry) {
+        if (!pager.isScrollInProgress && (pager.currentPage < 50 || pager.currentPage > 9950))
+            pager.scrollToPage(5000 + currentPage)
+        pageChanged(if (pager.isScrollInProgress) -1 else currentPage)
+    }
     val canAct = state.fresh && !state.pending
-    val status = state.status
+    val visible = state.fresh && !pager.isScrollInProgress
+    val status = if (visible) state.status else state.status?.copy(appName = null, activityName = null)
+    val safeState = if (visible) state else state.copy(status = status,
+        catalogs = state.catalogs.mapValues { (_, page) -> page.copy(items = page.items.map { it.copy(name = null) }) })
     fun send(command: Command, target: String = "", item: String = "", value: Boolean? = null,
              channel: Int = 0, direction: Int = 0, minutes: Int = 0) =
         action(command, target, item, value, channel, direction, minutes)
-    Column(Modifier.fillMaxSize().background(Color.Black).padding(top = 16.dp, bottom = 16.dp)
+    BasicSwipeToDismissBox(onDismissed = exit, state = dismiss) { background ->
+    if (!background) Column(Modifier.fillMaxSize().background(Color.Black).edgeSwipeToDismiss(dismiss)
+        .padding(top = 17.dp, bottom = 12.dp)
         .testTag("pages").semantics {
             customActions = listOf(
                 CustomAccessibilityAction("Next page") {
-                    scope.launch { pager.animateScrollToPage((pager.currentPage + 1).coerceAtMost(4)) }; true
+                    scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }; true
                 }, CustomAccessibilityAction("Previous page") {
-                    scope.launch { pager.animateScrollToPage((pager.currentPage - 1).coerceAtLeast(0)) }; true
+                    scope.launch { pager.animateScrollToPage(pager.currentPage - 1) }; true
                 })
         }, horizontalAlignment = Alignment.CenterHorizontally) {
         val ordinary = state.fresh && !state.pending && state.message in listOf("Connected", "Confirmed")
         val heading = when {
             !ordinary -> state.message
-            pager.currentPage == 0 && status?.autoIncrease == true -> "Auto increase on"
-            pager.currentPage == 0 && status?.appName != null -> "${status.appName}  1/5"
-            else -> "${labels[pager.currentPage]}  ${pager.currentPage + 1}/5"
+            currentPage == 0 && status?.autoIncrease == true -> "Auto increase on"
+            currentPage == 0 && status?.appName != null -> "${status.appName}  1/5"
+            else -> "${labels[currentPage]}  ${currentPage + 1}/5"
         }
-        Text(heading, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1,
-            overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 96.dp).semantics {
-                contentDescription = "${labels[pager.currentPage]}, page ${pager.currentPage + 1} of 5. ${state.message}" +
+        Text(buildAnnotatedString {
+            val parts = heading.split("  ", limit = 2)
+            append(parts[0])
+            if (parts.size == 2) withStyle(SpanStyle(fontSize = 8.sp)) { append("  ${parts[1]}") }
+        }, fontSize = 12.sp, lineHeight = 14.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 112.dp).semantics {
+                contentDescription = "${labels[currentPage]}, page ${currentPage + 1} of 5. ${state.message}" +
                     if (status?.autoIncrease == true) ". Auto increase on" else ""
             },
             color = if (state.fresh) Color(0xFF7DE4D4) else Color(0xFFFFC476))
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxWidth().weight(1f)) { page ->
-            if (page == 0) ControlScreen(state, adjust, link, mute, playback, embedded = true)
+        HorizontalPager(state = pager, gestureInclusion = edgeGestures,
+            modifier = Modifier.fillMaxWidth().weight(1f).semantics {
+                collectionInfo = CollectionInfo(1, 5)
+                stateDescription = "Page ${currentPage + 1} of 5"
+            }) { virtualPage ->
+            val page = virtualPage % 5
+            if (page == 0) ControlScreen(safeState, adjust, link, mute, playback, embedded = true)
             else PageBody(page) {
                 val feature = listOf("", Features.ACTIVITIES, Features.TIMER, Features.FILES, Features.GENERATOR)[page]
                 if (feature !in status?.capabilities.orEmpty()) {
                     Text("Update phone app for this page", fontSize = 12.sp)
                 } else when (page) {
                     1 -> {
-                        val items = state.catalogs["activities"]?.items.orEmpty()
+                        val items = safeState.catalogs["activities"]?.items.orEmpty()
                         val selected = items.find { it.id == status?.activityId }
                         Text(selected?.let { it.name ?: it.alias } ?: "Activity", fontSize = 12.sp)
                         PageButton(sourceLabel(status, "activity"), canAct) {
                             send(Command.SOURCE_PLAYBACK, "activity", value = !(status?.source == "activity" && status.playing))
                         }
                         PageButton("Restart activity", canAct) { send(Command.RESTART_ACTIVITY) }
-                        CatalogButtons("activities", state, canAct, catalog) { send(Command.SELECT_ACTIVITY, item = it) }
+                        if (Features.ACTIVITY_PROBABILITY in status?.capabilities.orEmpty()) {
+                            val percent = status?.activityProbability ?: 0
+                            Text("Random change probability", fontSize = 12.sp)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                IconButton(onClick = { option(Command.ACTIVITY_PROBABILITY, percent - 1, null) },
+                                    enabled = canAct && percent > 0, modifier = Modifier.size(48.dp).semantics {
+                                        contentDescription = "Decrease random change probability" }) { Text("−") }
+                                Text(String.format(Locale.US, "%.2f", percent / 100.0), fontSize = 14.sp,
+                                    modifier = Modifier.width(48.dp).semantics {
+                                        contentDescription = "Random change probability: $percent percent" })
+                                IconButton(onClick = { option(Command.ACTIVITY_PROBABILITY, percent + 1, null) },
+                                    enabled = canAct && percent < 100, modifier = Modifier.size(48.dp).semantics {
+                                        contentDescription = "Increase random change probability" }) { Text("+") }
+                            }
+                        }
+                        CatalogButtons("activities", safeState, canAct, catalog) { send(Command.SELECT_ACTIVITY, item = it) }
+                        DiscreetControl(status, canAct, option)
                     }
                     2 -> {
                         val sleep = status?.sleep
                         var minutes by remember { mutableIntStateOf(sleep?.selectedMinutes ?: 30) }
                         LaunchedEffect(sleep?.selectedMinutes) { sleep?.let { minutes = it.selectedMinutes } }
                         Text(sleep?.remainingSeconds?.let { "Stops in ${time(it.toDouble())}" }
-                            ?: if (sleep?.expired == true) "Timer finished" else "Timer off", fontSize = 12.sp)
-                        Text("$minutes minutes", fontSize = 14.sp)
+                            ?: if (sleep?.expired == true) "Timer finished" else "Stop in:", fontSize = 12.sp)
+                        Text(if (sleep?.remainingSeconds != null) "New: $minutes minutes" else "$minutes minutes", fontSize = 14.sp)
                         Row {
                             IconButton(onClick = { minutes = (minutes - 1).coerceAtLeast(1) }, enabled = canAct,
                                 modifier = Modifier.size(48.dp).semantics { contentDescription = "One minute less" }) { Text("−") }
@@ -104,7 +155,8 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                                 modifier = Modifier.size(48.dp).semantics { contentDescription = "Forward ten seconds" }) { Text("+10") }
                         }
                         Text("Recent files", fontSize = 12.sp)
-                        CatalogButtons("files", state, canAct, catalog) { send(Command.LOAD_FILE, item = it) }
+                        CatalogButtons("files", safeState, canAct, catalog) { send(Command.LOAD_FILE, item = it) }
+                        DiscreetControl(status, canAct, option)
                     }
                     4 -> {
                         PageButton(sourceLabel(status, "generator"), canAct) {
@@ -133,21 +185,48 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                 (!state.fresh || status?.muted != true || !state.pending), contentPadding = PaddingValues(4.dp),
                 modifier = Modifier.width(74.dp).height(48.dp)) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(if (state.fresh && status?.muted == true) "Unmute" else "Mute", fontSize = 12.sp, lineHeight = 14.sp)
+                    Text(if (state.fresh && status?.muted == true) "Unmute" else "Mute", fontSize = 12.sp,
+                        lineHeight = 14.sp, modifier = Modifier.offset(x = 3.dp))
                 }
             }
-            Button(onClick = if (pager.currentPage == 0) playback else stop,
-                enabled = state.reachable && (pager.currentPage != 0 || !state.fresh || status?.playing == true ||
+            Button(onClick = if (currentPage == 0) playback else stop,
+                enabled = state.reachable && (currentPage != 0 || !state.fresh || status?.playing == true ||
                     (status?.ready == true && !state.pending)), contentPadding = PaddingValues(4.dp),
                 colors = ButtonDefaults.buttonColors(containerColor =
-                    if (pager.currentPage == 0 && state.fresh && status?.playing == false) Color(0xFF17574F) else Color(0xFF7E2633),
+                    if (currentPage == 0 && state.fresh && status?.playing == false) Color(0xFF17574F) else Color(0xFF7E2633),
                     contentColor = Color.White),
                 modifier = Modifier.width(74.dp).height(48.dp)) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(if (pager.currentPage == 0 && state.fresh && status?.playing == false) "Play" else "Stop", fontSize = 12.sp, lineHeight = 14.sp)
+                    Text(if (currentPage == 0 && state.fresh && status?.playing == false) "Play" else "Stop", fontSize = 12.sp,
+                        lineHeight = 14.sp, modifier = Modifier.offset(x = (-3).dp))
                 }
             }
         }
+    }
+    }
+}
+
+@Composable private fun DiscreetControl(status: ControlStatus?, canAct: Boolean,
+                                        option: (Command, Int, DisplayMode?) -> Unit) {
+    if (Features.DISPLAY !in status?.capabilities.orEmpty()) return
+    Spacer(Modifier.height(64.dp))
+    val mode = status?.display?.mode ?: DisplayMode.DISCREET
+    val next = when (mode) {
+        DisplayMode.DISCREET -> DisplayMode.TEMPORARY
+        DisplayMode.TEMPORARY -> DisplayMode.ALWAYS
+        DisplayMode.ALWAYS -> DisplayMode.DISCREET
+    }
+    Button(onClick = { option(Command.DISPLAY_MODE, 0, next) }, enabled = canAct,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
+            contentDescription = when (mode) {
+                DisplayMode.DISCREET -> "Discreet, names hidden. Show names temporarily"
+                DisplayMode.TEMPORARY -> "Names temporarily shown. Always show names"
+                DisplayMode.ALWAYS -> "Always Show, locked. Hide names"
+            }
+        }) {
+        Text(if (mode == DisplayMode.ALWAYS) "Always Show 🔒" else "Discreet", fontSize = 12.sp,
+            color = if (mode == DisplayMode.DISCREET) Color.White else Color(0xFFFF8A80),
+            textDecoration = if (mode == DisplayMode.TEMPORARY) TextDecoration.LineThrough else TextDecoration.None)
     }
 }
 
@@ -168,14 +247,14 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
 @Composable private fun CatalogButtons(kind: String, state: WatchUiState, canAct: Boolean,
                                      catalog: (String, Int) -> Unit, select: (String) -> Unit) {
     val page = state.catalogs[kind]
-    PageButton("Refresh list", canAct) { catalog(kind, 0) }
+    if (kind in state.catalogErrors) PageButton("Retry list", canAct) { catalog(kind, 0) }
+    else if (page == null) Text("Loading list…", fontSize = 12.sp)
     if (page?.items?.isEmpty() == true) Text(if (kind == "files") "Open files on phone first" else "No entries", fontSize = 12.sp)
     page?.items?.forEach { item ->
         PageButton((if (kind == "activities" && item.id == state.status?.activityId) "✓ " else "") + (item.name ?: item.alias),
             canAct && item.available) { select(item.id) }
         if (!item.available) Text("${item.alias}: open on phone", fontSize = 10.sp)
     }
-    page?.nextOffset?.let { offset -> PageButton("More", canAct) { catalog(kind, offset) } }
 }
 
 private fun sourceLabel(status: ControlStatus?, source: String) =

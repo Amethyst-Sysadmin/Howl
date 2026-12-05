@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img">
+<rect width="1200" height="660" rx="20" fill="#edf2f7"/>
+<text x="30" y="54" font-family="sans-serif" font-size="30" font-weight="bold" fill="#142335">Inside the phone app: Settings &gt; Remote access</text>
+<text x="30" y="88" font-family="sans-serif" font-size="19" fill="#41556d">Illustration — menu layout may vary. No personal device information is shown.</text>
+<rect x="30.0" y="120" width="366.6666666666667" height="440" rx="24" fill="#142335"/>
+<text x="50.0" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Paired-watch control</text>
+<text x="50.0" y="206" font-family="sans-serif" font-size="19" fill="#ffffff">Allow paired watch control</text>
+<text x="50.0" y="244" font-family="sans-serif" font-size="19" fill="#ffffff">ON</text>
+<text x="50.0" y="282" font-family="sans-serif" font-size="19" fill="#ffffff">Watch activity display</text>
+<text x="50.0" y="320" font-family="sans-serif" font-size="19" fill="#ffffff">Discreet</text>
+<text x="50.0" y="358" font-family="sans-serif" font-size="19" fill="#ffffff">Tap to choose display mode</text>
+<rect x="416.6666666666667" y="120" width="366.6666666666667" height="440" rx="24" fill="#142335"/>
+<text x="436.6666666666667" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Shared display setting</text>
+<text x="436.6666666666667" y="206" font-family="sans-serif" font-size="19" fill="#ffffff">Discreet: names hidden</text>
+<text x="436.6666666666667" y="244" font-family="sans-serif" font-size="19" fill="#ffffff">Struck-through Discreet:</text>
+<text x="436.6666666666667" y="282" font-family="sans-serif" font-size="19" fill="#ffffff">show temporarily</text>
+<text x="436.6666666666667" y="320" font-family="sans-serif" font-size="19" fill="#ffffff">Always Show + padlock:</text>
+<text x="436.6666666666667" y="358" font-family="sans-serif" font-size="19" fill="#ffffff">keep showing names</text>
+<rect x="803.3333333333334" y="120" width="366.6666666666667" height="440" rx="24" fill="#142335"/>
+<text x="823.3333333333334" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Other settings</text>
+<text x="823.3333333333334" y="206" font-family="sans-serif" font-size="19" fill="#ffffff">Phone battery settings</text>
+<text x="823.3333333333334" y="244" font-family="sans-serif" font-size="19" fill="#ffffff">Optional: Unrestricted</text>
+<text x="823.3333333333334" y="282" font-family="sans-serif" font-size="19" fill="#ffffff">Allow remote access: OFF</text>
+<text x="823.3333333333334" y="320" font-family="sans-serif" font-size="19" fill="#ffffff">No API key needed</text>
+<text x="823.3333333333334" y="358" font-family="sans-serif" font-size="19" fill="#ffffff">for paired-watch control</text>
+<text x="30" y="612" font-family="sans-serif" font-size="19" fill="#41556d">Watch activity display is hidden when paired-watch control is OFF. The watch changes the same setting.</text>
+</svg>

@@ -1,0 +1,147 @@
+# Howl watch contribution: complete change inventory
+
+This inventory describes the clean contribution relative to original source snapshot `9a17d10`.
+It is a proposed contribution, not an official Howl release. Recheck the current upstream target
+and regenerate the diff before submitting a PR. The maintainer controls acceptance, naming,
+versioning, signing and distribution.
+
+## User-facing features
+
+- Optional paired Wear OS controller with five pages: Power, Activity, Sleep timer, Player and
+  Generator. Interior swipes wrap in both directions; left-edge swipe dismisses. Mute and Stop
+  stay reachable, including small round layouts and larger fonts. The launcher label is Control.
+- Independent A/B power steps and offset-preserving Link using existing limits. Save Link per
+  paired phone. Play/Pause, Stop/Mute and feedback reflect the phone; browsing never starts or
+  switches playback. Existing phone-owned toggles come from fresh state without command replay.
+- Full scrolling activity catalogue, select/restart and explicit source Play/Pause. Random
+  activity change probability adjusts the existing saved phone setting in 0.01 steps, 0.00–1.00.
+  Zero disables automatic changes. Editing it never starts/restarts playback or forces a change.
+- Phone-owned 1–300 minute sleep timer with presets, Start/Replace/Cancel and remaining time on
+  phone/watch. Expiry stops without changing power, including pause/mute/watch loss; invalidate
+  older grants. Retain deadlines across process restart, clear on reboot, never auto-start.
+- Recent files: up to 20 persistent references/aliases, phone open/forget/clear controls, watch
+  selection loaded stopped, position, Play/Pause and supported +/- ten-second seeking. Successful
+  file loads stop before switching; failed loads preserve the previous source. Retain/release
+  document permissions as history changes; unavailable files ask for phone-side reopening.
+- Generator source Play/Pause, Random, automatic-change toggle and independent bounded A/B speed.
+  Power Link does not link speed. Detailed Generator editing and Manual remain phone-only.
+- Shared phone-owned Discreet / temporary show / Always Show-with-lock policy for watch names.
+  Phone control is Watch activity display and appears only while paired-watch control is enabled.
+  Watch control is below Activity/Player lists after blank space. Temporary disclosure ends on
+  page departure/background/disconnect; Always Show persists. Default and ambiguous legacy
+  settings are Discreet. Stale/offline watches hide cached names until fresh status.
+- Automatic catalogue refresh and complete-list loading, with transparent byte-bounded chunking
+  and explicit Retry on failure. Clearer Stop in: timer wording, larger headings, interwoven
+  link drawing, aligned phone timer button, updated illustrated guides and prompted installer.
+
+## Integration, dependencies and behavioral changes
+
+- Add controller-core library and wear application, Gradle wiring, Wear Compose Material3 1.7.2
+  and Google Play services Wearable 20.0.1. Preserve existing phone SDK targets/version/identity.
+  The watch minimum is Android API 30. Matching phone/watch application IDs and signing are needed.
+- Add capability advertisement, Wear message-listener service, initialization/foreground wiring
+  and optional phone settings. Paired-watch access remains off by default. Existing HTTP remote
+  access is separate; no new HTTP server or extra phone companion is added.
+- Data Layer may use an encrypted Google relay; it is not strictly local. Update privacy text
+  accordingly. Add no ads, analytics, account registration or developer-operated tracking.
+- Add WAKE_LOCK permission and a deadline-bounded partial wake lock during active timed playback,
+  released on Stop/Cancel/expiry/service teardown. No exact-alarm permission. Explain optional
+  unrestricted battery use for background Play/screen-off operation and force-stop limitations.
+- Store document references, aliases, timer state and display policy locally, excluded from
+  backup/transfer. Exclude watch preferences too. Send opaque IDs and optional basenames, never
+  document URIs/folder paths. Replace the old independent name switches with the shared policy.
+- Add documented fixed-function /control/v1 contract and reusable host adapter. Optional
+  capabilities preserve base controls for older peers. Use single-use expiring grants, sequence
+  and duplicate handling, debounce and no offline mutation queue/retry. View tokens/revisions
+  prevent previous-page responses restoring names. Stop/Mute/Close remain available across page
+  changes; display changes and timer expiry invalidate older authorizations/cached responses.
+- Add JVM, phone-adapter and round-watch UI tests, Windows installer simulations, a checksummed
+  two-APK manifest interface, a prompted PowerShell 5.1 helper and a contributor HTML generator.
+  No changes to global Git, credentials, hooks or signing configuration are part of this work.
+
+## Verification and limits
+
+Recorded on the clean source: 71 JVM tests pass; phone/watch debug APKs build independently.
+The corresponding development validation has 113 JVM tests, 20 watch UI tests plus three
+post-animation/safety-visibility checks, eight phone-adapter tests including an actual minute
+countdown, and nine fake-ADB Windows PowerShell 5.1 installer scenarios. Emulator tests configure
+no output devices. Lint has no errors; existing phone warnings are recorded separately. The
+Aikido scanner is unavailable, so no external security scan is claimed.
+
+Physical acceptance of this new build on the paired watch/phone/output setup is still required,
+including limits, source routing, screen lock, timers, display policy, probability persistence,
+TalkBack, swipe/exit gestures, disconnect/reconnect and update data retention. Broader Wear OS
+coverage remains to be tested. A library browser, Favorites, manual playlists and folder
+sequential/shuffle playback are separate proposals and are not included in this contribution.
+
+## Exact changed-file list
+
+The following list includes the complete branch difference from `9a17d10`, including this file.
+
+```text
+.gitignore
+app/build.gradle.kts
+app/src/androidTest/java/com/example/howl/PhoneControllerTest.kt
+app/src/main/AndroidManifest.xml
+app/src/main/java/com/example/howl/ActivityHost.kt
+app/src/main/java/com/example/howl/ControllerLocal.kt
+app/src/main/java/com/example/howl/ControllerPhoneUi.kt
+app/src/main/java/com/example/howl/HowlActivity.kt
+app/src/main/java/com/example/howl/HowlApp.kt
+app/src/main/java/com/example/howl/MainOptions.kt
+app/src/main/java/com/example/howl/Player.kt
+app/src/main/java/com/example/howl/PlayerService.kt
+app/src/main/java/com/example/howl/Preferences.kt
+app/src/main/java/com/example/howl/RecentFileBook.kt
+app/src/main/java/com/example/howl/Settings.kt
+app/src/main/java/com/example/howl/WatchControl.kt
+app/src/main/java/com/example/howl/WatchDisplay.kt
+app/src/main/java/com/example/howl/WatchPlaybackPolicy.kt
+app/src/main/res/values/wear.xml
+app/src/main/res/xml/backup_rules.xml
+app/src/main/res/xml/data_extraction_rules.xml
+app/src/test/java/com/example/howl/MainOptionsWatchTest.kt
+app/src/test/java/com/example/howl/RecentFileBookTest.kt
+app/src/test/java/com/example/howl/WatchPlaybackPolicyTest.kt
+build.gradle.kts
+controller-core/.gitignore
+controller-core/build.gradle.kts
+controller-core/src/main/AndroidManifest.xml
+controller-core/src/main/java/dev/control/contract/ControlEngine.kt
+controller-core/src/main/java/dev/control/contract/ControllerClient.kt
+controller-core/src/main/java/dev/control/contract/DeadlineTimer.kt
+controller-core/src/main/java/dev/control/contract/DisplayPolicy.kt
+controller-core/src/main/java/dev/control/contract/Protocol.kt
+controller-core/src/test/java/dev/control/contract/ControlEngineTest.kt
+controller-core/src/test/java/dev/control/contract/ControllerClientTest.kt
+controller-core/src/test/java/dev/control/contract/DeadlineTimerTest.kt
+controller-core/src/test/java/dev/control/contract/ExtendedControlTest.kt
+controller-core/src/test/java/dev/control/contract/WatchOptionsTest.kt
+docs/controller-interface.md
+docs/images/watch-pages.svg
+docs/images/watch-phone-settings.svg
+docs/images/watch-setup.svg
+docs/images/watch-terminal.svg
+docs/watch-contribution-changes.md
+docs/watch-controller.md
+docs/watch-installation.md
+gradle/libs.versions.toml
+readme.md
+settings.gradle.kts
+tools/Build-InstallGuide.ps1
+tools/Install-Controller.ps1
+tools/tests/test_installer.py
+wear/.gitignore
+wear/build.gradle.kts
+wear/src/androidTest/java/dev/control/watch/ControllerPagesTest.kt
+wear/src/androidTest/java/dev/control/watch/ControlScreenTest.kt
+wear/src/main/AndroidManifest.xml
+wear/src/main/java/dev/control/watch/ControlActivity.kt
+wear/src/main/java/dev/control/watch/ControllerPages.kt
+wear/src/main/java/dev/control/watch/ControlViewModel.kt
+wear/src/main/java/dev/control/watch/WatchPreferences.kt
+wear/src/main/res/drawable/ic_control.xml
+wear/src/main/res/values/strings.xml
+wear/src/main/res/xml/backup_rules.xml
+wear/src/main/res/xml/data_extraction_rules.xml
+```

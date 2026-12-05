@@ -18,7 +18,8 @@ object ControlProtocol {
 enum class Command {
     OPEN, STATUS, ADJUST, MUTE, PLAYBACK, CLOSE,
     CATALOG, SELECT_ACTIVITY, RESTART_ACTIVITY, SOURCE_PLAYBACK, SLEEP_TIMER,
-    LOAD_FILE, SEEK, GENERATOR_RANDOM, GENERATOR_AUTO, GENERATOR_SPEED
+    LOAD_FILE, SEEK, GENERATOR_RANDOM, GENERATOR_AUTO, GENERATOR_SPEED,
+    ACTIVITY_PROBABILITY, DISPLAY_MODE
 }
 
 object Features {
@@ -27,12 +28,16 @@ object Features {
     const val FILES = "recent_files"
     const val SEEK = "seek"
     const val GENERATOR = "generator"
+    const val ACTIVITY_PROBABILITY = "activity_probability"
+    const val DISPLAY = "display_mode"
     fun required(command: Command): String? = when (command) {
         Command.SELECT_ACTIVITY, Command.RESTART_ACTIVITY -> ACTIVITIES
         Command.SLEEP_TIMER -> TIMER
         Command.LOAD_FILE -> FILES
         Command.SEEK -> SEEK
         Command.GENERATOR_RANDOM, Command.GENERATOR_AUTO, Command.GENERATOR_SPEED -> GENERATOR
+        Command.ACTIVITY_PROBABILITY -> ACTIVITY_PROBABILITY
+        Command.DISPLAY_MODE -> DISPLAY
         else -> null
     }
 }
@@ -53,6 +58,11 @@ data class ControlRequest(
     val item: String = "",
     val offset: Int = 0,
     val minutes: Int = 0,
+    val percent: Int = 0,
+    val displayMode: DisplayMode? = null,
+    val page: Int = -1,
+    val view: String = "",
+    val viewRevision: Long = 0,
 )
 
 @Serializable
@@ -76,7 +86,22 @@ data class ControlStatus(
     val activityId: String? = null,
     val generator: GeneratorStatus? = null,
     val sleep: SleepStatus? = null,
+    val activityProbability: Int? = null,
+    val display: DisplayStatus? = null,
+    val catalogRevision: Long = 0,
 )
+
+@Serializable enum class DisplayMode { DISCREET, TEMPORARY, ALWAYS }
+@Serializable data class DisplayStatus(val mode: DisplayMode = DisplayMode.DISCREET,
+                                      val temporaryAvailable: Boolean = false)
+
+/** Optional presentation/settings extension; no generic preference editing API. */
+interface WatchOptionsHost {
+    fun watchView(view: String, page: Int)
+    fun watchClosed()
+    fun setDisplay(mode: DisplayMode)
+    fun setActivityProbability(percent: Int)
+}
 
 @Serializable
 data class GeneratorStatus(val speedA: Double, val speedB: Double, val automatic: Boolean,

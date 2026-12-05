@@ -7,6 +7,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextDecoration
+import dev.control.contract.DisplayMode
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 
@@ -21,7 +24,7 @@ fun SleepTimerButton() {
         AlertDialog(onDismissRequest = { show = false }, title = { Text("Sleep timer") },
             text = { Column {
                 Text(status.remainingSeconds?.let { "Stops in ${it / 60}:${(it % 60).toString().padStart(2, '0')}" }
-                    ?: if (status.expired) "Timer finished" else "Timer off")
+                    ?: if (status.expired) "Timer finished" else "Stop in:")
                 Text("Elapsed time, including pause and mute. Stops the current source without changing power.")
                 Row { listOf(15, 30, 60).forEach { value ->
                     TextButton(onClick = { minutes = value }) { Text("$value min") }
@@ -33,6 +36,39 @@ fun SleepTimerButton() {
                 Text(if (status.remainingSeconds == null) "Start timer" else "Replace timer")
             } }, dismissButton = { TextButton(onClick = { SleepTimer.set(0); show = false }) { Text("Cancel timer") } })
     }
+}
+
+@Composable
+fun WatchDisplayButton() {
+    var show by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf(WatchDisplay.status()) }
+    LaunchedEffect(Unit) { while (true) { status = WatchDisplay.status(); delay(500) } }
+    val label = when (status.mode) {
+        DisplayMode.DISCREET, DisplayMode.TEMPORARY -> "Discreet"
+        DisplayMode.ALWAYS -> "Always Show 🔒"
+    }
+    Text("Watch activity display", style = MaterialTheme.typography.titleSmall)
+    Button(onClick = { show = true }) {
+        Text(label, color = if (status.mode == DisplayMode.DISCREET) MaterialTheme.colorScheme.onPrimary else Color(0xFFFF8A80),
+            textDecoration = if (status.mode == DisplayMode.TEMPORARY) TextDecoration.LineThrough else TextDecoration.None)
+    }
+    Text("Controls app, activity and file names on the watch. Temporary display ends when you leave the watch page.",
+        style = MaterialTheme.typography.bodySmall)
+    if (show) AlertDialog(onDismissRequest = { show = false }, title = { Text("Watch activity display") },
+        text = { Column {
+            DisplayMode.entries.forEach { mode ->
+                TextButton(enabled = mode != DisplayMode.TEMPORARY || status.temporaryAvailable,
+                    onClick = { WatchDisplay.set(mode); status = WatchDisplay.status(); show = false }) {
+                    Text(when (mode) {
+                        DisplayMode.DISCREET -> "Discreet"
+                        DisplayMode.TEMPORARY -> "Discreet — show temporarily"
+                        DisplayMode.ALWAYS -> "Always Show 🔒"
+                    }, color = if (mode == DisplayMode.DISCREET) MaterialTheme.colorScheme.onSurface else Color(0xFFFF8A80),
+                        textDecoration = if (mode == DisplayMode.TEMPORARY) TextDecoration.LineThrough else TextDecoration.None)
+                }
+            }
+            if (!status.temporaryAvailable) Text("Open Control on the connected watch to show names temporarily.")
+        } }, confirmButton = { TextButton(onClick = { show = false }) { Text("Done") } })
 }
 
 @Composable

@@ -1,179 +1,131 @@
-# Paired watch controller (version 2)
+# Paired watch controller (version 3)
 
-The watch launcher is **Control**. It controls the paired Android app using Wear OS Data Layer.
-The initial target is Pixel Watch 4 with a Galaxy S23 Ultra; the watch minimum is Android API 30
-(Wear OS 3), with no Pixel-specific APIs. Apple Watch is outside this implementation.
+This contribution adds a generic **Control** Wear OS app and a phone adapter within Howl.
+It uses Wear OS Data Layer and Google Play services. Bluetooth can carry the connection;
+messages may also use an end-to-end encrypted Google relay. It is not guaranteed strictly local.
+No additional phone companion, HTTP listener, API key or local-network server is required.
+The watch minimum is Android API 30 (Wear OS 3); Apple Watch is outside scope.
 
 ## Controls
 
-- Each channel has its own minus/plus buttons. They use the phone's configured step and limit.
-- The chain icon links watch adjustments. It never equalizes A and B. A buttons use A's step
-  for both channels; B buttons use B's step for both. Both stop moving at either limit or zero,
-  preserving their offset. Unlink to adjust independently. Link is remembered for the same paired
-  phone across closing/reopening and reconnection; a different phone defaults to unlinked.
-- **Mute / Unmute** silences output while playback time advances. **Stop / Play** freezes and
-  resumes the existing source. Neither resets power. Select a ready source on the phone first.
-- Acknowledgements show phone settings, not measured device output. "Pending" means the phone
-  has not confirmed the command. Feedback becomes stale after three seconds.
-- An absent watch connection does **not** stop or mute phone playback. Stale feedback disables
-  adjustments, Play and Unmute; explicit Stop and Mute can still be attempted on a reachable
-  session. A remote command cannot be relied upon when its delivery is unconfirmed.
-- Hold-to-repeat, rotary power adjustment, Manual, tiles, and complications are deferred.
-  Existing phone auto-increase and independent phone adjustments can change the offset; linking
-  governs watch taps only. Auto-increase status is shown on the watch.
+Swipe inside the display to move through Power, Activity, Sleep timer, Player and Generator.
+The sequence wraps in either direction. A rightward swipe from the extreme left edge exits;
+the crown provides another exit. Scroll vertically within a page. Browsing never selects a
+source or starts playback. Mute and Stop remain accessible at the bottom.
 
-## Five pages
+- **Power:** independent A/B steps use existing phone limits and steps. Link preserves the
+  difference between channels, stopping both together at either limit or zero; it never
+  equalizes them. The saved Link choice is scoped to the paired phone. Other phone-owned
+  controls are restored from fresh status without sending restoration commands.
+- **Activity:** full scrolling list, selection, restart and explicit source Play/Pause. Selecting
+  while Activity plays changes it live; otherwise it prepares the choice without interrupting
+  the current source. Random change probability uses the existing saved phone preference,
+  0.00–1.00 in 0.01 steps. Zero disables automatic changes. Adjusting it does not start playback,
+  restart or force an immediate change; the existing time-scaled random-selection logic remains.
+- **Sleep timer:** presets 15/30/60 minutes, one-minute adjustment (1–300), Start/Replace and
+  Cancel. Stop in: labels an unapplied duration; a running countdown is shown separately.
+  The phone owns the elapsed deadline, including pause, mute, source changes and watch loss.
+  Expiry calls Stop without resetting power and invalidates older authorizations. The deadline
+  survives phone-process restart, clears on reboot and never starts playback. A bounded partial
+  CPU wake lock supports active timed playback with the screen off; Stop, Cancel, expiry and
+  service teardown release it. No exact-alarm permission is added. The phone also has this control.
+- **Player:** position, Play/Pause, supported ten-second seek in either direction and up to 20
+  recent files. Open a supported file on the phone to add it. Selecting a recent file loads it
+  stopped at its beginning; Play is explicit. Failed loads preserve the previous source. The
+  phone can load, forget and clear history. Document access may require reopening with its picker.
+- **Generator:** source Play/Pause, Random, automatic changes and separate A/B speed in existing
+  0.1 repetitions/sec steps/bounds. Power linking does not link speed. Detailed editing remains
+  on the phone. Manual touch controls, tiles, complications and hold-to-repeat remain deferred.
 
-Swipe sideways between **Power, Activity, Sleep timer, Player, Generator**. Openings start on Power;
-each other page scrolls vertically for additional controls. Browsing pages sends no mutation and
-does not select, stop, restart or play a source. Stop and Mute remain accessible on every page.
+The complete current catalogue loads automatically, including transparent extra chunks if the
+8192-byte envelope bound requires them. Catalogue revisions trigger refresh without affecting
+playback. Retry list appears on a fetch failure; there are no ordinary More or Refresh buttons.
 
-- **Activity:** select from the phone's catalogue and Restart. Selecting while Activity plays
-  changes it live; while another source plays it prepares the activity without interrupting that
-  source. Press this page's Play to start Activity; Pause affects the active Activity only.
-- **Sleep timer:** 15/30/60-minute presets, +/- one minute (1..300), Start/Replace, Cancel.
-  Selecting a duration is a draft until Start/Replace is pressed. The phone enforces elapsed time
-  through pause, mute, source changes and watch disconnection, then calls Stop without resetting
-  power. The existing fixed five-hour service cutoff remains. Timer expiry invalidates old grants;
-  a later fresh, explicit Play can resume. The deadline survives phone-process restart, is discarded
-  on phone reboot, and never starts playback. During active timed playback, a deadline-bounded CPU
-  wake lock supports screen-off execution; Stop, Cancel, expiry and service teardown release it.
-  No exact-alarm permission or watch-side alarm is used. Use unrestricted phone battery settings
-  for dependable background operation; force-stopping the phone app overrides its services.
-  The phone's main playback area has a **Sleep timer** button with the same controls.
-- **Player:** position, Play/Pause, supported +/- ten-second seeking, and up to 20 recently opened
-  supported files. A recent-file choice explicitly loads stopped at the beginning. Open a file on
-  the phone once to add it; old sessions are not reconstructed. Failed document access asks you to
-  open it on the phone. The phone's **Recent files** button also lists aliases, loads, forgets and
-  clears history. History, URI grants, aliases and timer deadlines stay in device-local storage
-  excluded from Android backup/transfer.
-- **Generator:** Play/Pause for Generator, Random, Automatically change parameters, and A/B speed
-  adjustment in 0.1 repetitions/sec increments within the existing range. Probability sliders,
-  shapes, amplitude/frequency endpoints and other detailed settings stay on the phone. Changing
-  generator parameters does not activate Generator. Phone-side changes are reflected in fresh watch
-  status. Power linking does not link generator speeds.
+## Shared Discreet setting
 
-Activity choices have stable numbered aliases by default. **Show app and activity names on watch**
-enables their descriptive labels. Files have stable numbered aliases too; the separate, default-off
-**Show filenames on watch** permission enables display filenames, never paths or document URIs.
-Privacy changes revoke the session and clear the watch's cached catalogue. Reopening restores Link
-locally and reads the actual phone state; it never restores mute/play/automatic toggles by command.
+On the phone, Settings > Remote access > Allow paired watch control is off by default. While
+it is on, Watch activity display appears beneath it and controls app/activity/file names sent
+to the watch. It replaces the two previous name-disclosure switches. On Activity and Player,
+the watch has the same control after the list and a blank spacer:
 
-Manual's two independent circular pads remain on the phone. A future single-pad watch experiment
-would need gesture arbitration and phone-enforced neutral output on lost/released touch updates.
+- **Discreet:** generic numbered aliases, initial default.
+- **Discreet**, struck through and red: names temporarily shown on the current watch page.
+- **Always Show**, red with a padlock: persistent disclosure until explicitly changed.
 
-## Installation and privacy
+The phone owns this policy; either device can set it. Temporary disclosure requires an active
+watch page and resets on page changes, backgrounding, connection loss or session expiry. It is
+never armed for an offline watch. Always Show survives app restarts, but a stale/disconnected
+watch hides cached names until fresh status arrives. Turning watch control off revokes access
+and clears temporary state while retaining the persistent choice. Retired name switches do not
+silently migrate into permanent disclosure. Phone UI filenames are unaffected by this policy.
 
-This contribution leaves the original phone installation identity and version unchanged. Use the developer build and installation sequence below. The separate Waveform validation branch contains its own illustrated end-user guide.
+Descriptive names are not transmitted in Discreet mode. Paths/document URIs are never sent.
+The phone retains document references, aliases, timer state and persistent display policy in
+controller-local storage excluded from backup/transfer. Watch preferences are also excluded.
+This work adds no ads, analytics or developer-operated tracking; the optional Google transport
+and its dependency must be disclosed in release/privacy documentation.
 
-Install the phone and watch debug APKs built with **matching application IDs and certificates**.
-For the independent Waveform fork both IDs must be `com.example.howl.waveform`. Keep its existing
-phone signing key: do not uninstall the phone app, replace its keystore, or install an upstream
-`com.example.howl` APK over it. Check the certificates before attempting an update.
+## Feedback and connection behavior
 
-The short developer sequence is: update the phone in place; enable watch developer options and
-wireless debugging; pair with the pairing port; connect with the separate connection port; install
-the watch APK using an explicit device serial; enable **Allow paired watch control** inside
-Waveform's **Settings → Remote access**; choose a phone source and open **Control** on the watch.
-The build output `wear/build/outputs/apk/debug/wear-debug.apk` is renamed in the distribution;
-use the built APK when installing from this source checkout. Disable debugging after installation.
+Values confirm phone settings, not measured output. Pending means unconfirmed; feedback expires
+three seconds after the request was sent. Stale feedback disables ordinary mutations. Stop and
+Mute can still be attempted on a reachable session. Neither resets power: Stop freezes time;
+Mute silences while time advances. Watch loss leaves phone playback running. Remote delivery
+cannot be guaranteed. Reconnect obtains fresh state and never replays an increase or disclosure.
 
-On Android 12+, resuming playback from the background requires an OS exemption. For watch **Play**
-with the phone closed/locked, use **Phone battery settings** and allow unrestricted battery use
-(or remove the app from battery optimization). Without it, the controller rejects background Play
-and asks you to open the phone; it never reports that a blocked start succeeded. Stop, Mute and power
-adjustment do not require this exemption. This is a phone OS setting, not Google developer infrastructure.
+For background Play and dependable screen-off operation, use the optional phone battery-settings
+shortcut and allow unrestricted battery use where supported. Force-stop overrides app services.
+The existing five-hour foreground-service cutoff remains. Watch control is separate from the
+existing network remote-access switch and does not require enabling that network API.
 
-No Play Console registration, Firebase, Google Cloud project, or paid infrastructure is required
-for personal ADB installation. Normal use requires Google Play services and the existing phone/watch
-pairing; it does not require both devices on the same local Wi-Fi network.
+## Build and installation
 
-Data Layer prefers Bluetooth but may use an **end-to-end encrypted Google relay**. It is not a
-strictly local transport. There is no developer-operated server, analytics SDK, advertising SDK,
-HTTP listener added by the controller, or separately installed phone bridge.
+Read the [illustrated installation guide](watch-installation.md). The prompted helper in
+[tools/Install-Controller.ps1](../tools/Install-Controller.ps1) supports Windows PowerShell 5.1,
+first-time pairing, changed connection ports, explicit target selection, APK checksums/type checks
+and in-place updates. Its manifest and matching APKs must be supplied together. A manual fallback
+is documented. It does not uninstall apps, save pairing codes or alter global execution policy.
 
-App/activity names are omitted from controller responses by default. The phone setting
-**Show app and activity names on watch** enables them inside the watch UI; the launcher remains
-generic. File titles are omitted unless the separate filename permission is enabled. Changing
-either name permission or control permission revokes the session. Reopening the watch, losing
-connectivity, or a revoked session clears cached names/catalogues and pending
-commands. Android's own system package/settings screens can still identify installed packages.
-
-Watch control is an explicit opt-in and remains off on a fresh installation. The listener is
-restricted by Wear OS's matching application ID and signing certificate; enabling it does not
-enable the separate HTTP API or give arbitrary nearby watches access. Users without a watch
-need not configure anything. An enabled paired controller can adjust power and resume a ready
-source, so its permission should be a deliberate choice even when names stay hidden.
-
-## Build and contribution separation
-
-The contribution consists of `controller-core`, `wear`, a phone adapter and preference/UI wiring.
-It is based on original source snapshot `9a17d10`, without Smooth, Cowboy, or fork packaging.
-The separate Waveform validation branch applies that contribution to the combined baseline.
-
-Use JDK 21 and the repository's Android SDK/Gradle versions. Point `ANDROID_USER_HOME` at the
-existing signing environment, rather than generating a new worktree-specific debug key.
-New Wear dependencies must be downloaded once. From the intended checkout:
+Build with the repository's existing SDK/JDK requirements:
 
 ```powershell
-# Use the existing configured tool paths and signing environment.
-.\gradlew.bat :controller-core:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :wear:assembleDebug '-PcontrollerApplicationId=com.example.howl.waveform' --max-workers=2
+.\gradlew.bat :controller-core:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug :wear:assembleDebug
 ```
 
-The quoted property is necessary in PowerShell. Upstream-compatible builds omit the property and
-default the watch ID to `com.example.howl`. Never install that upstream phone artifact as a Waveform
-update. The watch label is generic in either build. The phone app's label/package/signing are unchanged
-by the contribution. Check `apksigner verify --print-certs` for both artifacts and compare the phone
-certificate with the installed fork's previous APK before delivery.
+The watch application ID must match the phone's; it defaults to `com.example.howl`. A separately
+identified development installation can set `controllerApplicationId` to its phone ID. Keep the
+phone's existing signing environment. Verify both certificates with apksigner; an official merged
+release must use the maintainer's existing signing identity for the phone and compatible watch.
+Howl's app name, phone ID, release version and signing configuration are retained by this contribution.
 
-## Acceptance and device checklist
+For release packaging, generate the offline HTML with `tools/Build-InstallGuide.ps1` (PowerShell 7
+for this contributor-only tool). End users need neither that tool nor Python. Put the installer,
+HTML, both APKs and `verification.json` together. The manifest has `schemaVersion: 1`, plus
+`phone` and `watch` objects, each containing `file` (a filename without directories), `sha256`
+(64 hexadecimal digits for that APK), `applicationId` and `versionCode`. The IDs must match.
+Use real APK metadata/checksums and verify signing continuity before supplying the package.
+The helper's `-VerifyOnly` checks its selected target without ADB; use `-Target Phone` to check
+the phone APK. Optional contributor-only installer tests run with `python tools/tests/test_installer.py`
+on Windows using a temporary fake ADB executable; they never operate a real device.
 
-Automated contract tests cover independent and linked movement, exhaustive offset preservation,
-limits/zero, single-use grants, duplicate IDs, request reordering, stale authorization, priority Stop
-and Mute, revocation, failed starts, client debounce, unconfirmed commands, stale/out-of-order
-responses, and reconnect without replay. The test `FakeHost` is a minimal reusable adapter example.
+## Verification before an offer
 
-Before declaring physical acceptance, check on Pixel Watch 4 / Galaxy S23 Ultra:
+Contract tests cover limits/offsets, stale/duplicate/reordered mutations, priority Stop/Mute,
+no reconnect replay, timer expiry and grants, optional capabilities, view-scoped disclosure,
+phone-side hiding, probability bounds, stale-name removal and complete-envelope byte bounds.
+Run the phone JVM suite too. Watch instrumentation covers small-round layouts at 1.3x fonts,
+48dp power targets, paging/wrapping versus edge dismissal, Discreet and probability controls.
+Phone adapter instrumentation must use an isolated emulator with no configured output devices.
 
-- All controls fit the round display and remain reachable with accessibility settings; use TalkBack
-  to check channel values, step controls and the chain toggle. Verify small round emulator layouts too.
-- Independently change A/B, link unequal values, exercise both configured steps and either limit,
-  then unlink. Verify corresponding values on the phone.
-- Check Stop freezes phone time, Play resumes the selected source, and Mute leaves time advancing.
-- Change power and mute on the phone while watching feedback. Enable auto-increase and verify its
-  indicator. Confirm that displayed values are phone settings, not an output-device measurement.
-- Drop Bluetooth/connectivity during a pending increase. Verify stale/unconfirmed feedback, continued
-  phone playback, a fresh session on recovery, and no replay of that increase. Test the possible
-  Google relay path separately; Bluetooth loss alone does not imply full loss of connectivity.
-- Background the watch, lock the phone, restart the phone app, and force-stop it. Confirm no automatic
-  playback start and useful unavailable states; reopen the phone after a force-stop if needed.
-- Toggle name visibility and control permission; verify generic defaults and session revocation.
-- Close and reopen Control with Link on and off; verify the saved choice for the same phone,
-  fresh phone-owned toggles, and no replay or automatic playback. A different phone starts unlinked.
-- Browse all five pages while another source plays. Verify that only an explicit source Play
-  selects its source; activity choices update live only if Activity already supplies playback.
-- Start, replace and cancel the timer from either device. Check pause/mute, screen lock and watch
-  disconnection; expiry stops without changing power. Test reboot and phone-process restart separately.
-- Open supported files on the phone, select aliases on the watch, verify load-stopped behavior,
-  inaccessible-file feedback, history clearing, filename permission revocation and catalogue pagination.
-- Exercise Generator Random, automatic changes and A/B speed bounds. Power linking must not link speed.
+Record current results separately from physical acceptance. On the paired watch/phone, verify
+updates preserve data, phone/watch synchronization, both channel limits, linked unequal powers,
+source selection, timer expiry with phone locked/watch disconnected, Discreet across all lifecycle
+transitions, probability persistence, TalkBack, page/exit gestures and reconnect without replay.
+Previous-version success does not establish acceptance of these changes. Broader Wear OS devices
+and Android versions need additional testing. No external security scan should be claimed when
+the scanner is unavailable.
 
-Hardware checks require the user's devices; an APK build or contract test does not establish them.
-
-## Recorded verification
-
-The combined validation build passes 104 JVM tests (43 baseline, 13 phone watch/history tests,
-48 contract/client/deadline tests). The clean contribution passes 62 JVM tests without Smooth or
-Cowboy. Both phone/watch pairs build independently. Fifteen watch UI checks pass on a small round
-Wear OS 5 / API 34 emulator, covering paging without mutations, persistent Link, old hosts,
-stale/pending/disconnected controls, and round-screen text bounds/48dp targets at 1.3x font scale.
-Six Android phone-adapter checks cover source semantics, Generator state, anonymous catalogues,
-recent-file load/error behavior and a real one-minute countdown with no watch polling. Emulator
-tests use no configured output devices. Watch lint passes. The Aikido scanner is unavailable.
-The user confirmed basic physical operation of the previous version on Pixel Watch 4 and Galaxy
-S23 Ultra. Version 2's physical acceptance checklist, including output-device behavior, screen lock,
-disconnects and reconnection, remains to be performed; emulator results do not establish it.
-Sources: [Data Layer overview](https://developer.android.com/training/wearables/data/overview),
-[MessageClient](https://developer.android.com/training/wearables/data/client-types),
-[watch debugging](https://developer.android.com/training/wearables/get-started/debugging),
-[ADB registration exemption](https://developer.android.com/developer-verification/guides/faq).
+See the [fixed-function reusable interface](controller-interface.md) for other host adapters.
+References: [Data Layer](https://developer.android.com/training/wearables/data/overview),
+[watch debugging](https://developer.android.com/training/wearables/get-started/debug-wifi),
+[document access](https://developer.android.com/training/data-storage/shared/documents-files).

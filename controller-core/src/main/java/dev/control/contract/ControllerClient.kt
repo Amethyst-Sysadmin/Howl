@@ -15,6 +15,10 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
     private var grant = ""
     private val sent = linkedMapOf<String, Pair<ControlRequest, Long>>()
     val catalogs = mutableMapOf<String, CatalogPage>()
+    val catalogErrors = mutableSetOf<String>()
+    private var page = -1
+    private var view = ""
+    private var viewRevision = 0L
     val fresh: Boolean get() = sampledAt?.let { clock() - it < ControlProtocol.FRESH_MS } == true
     val connectedSession: Boolean get() = session.isNotEmpty() && revision >= 0
 
@@ -27,6 +31,7 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
         linked = false
         sent.clear()
         catalogs.clear()
+        catalogErrors.clear()
         // Clear opt-in names too: stale cached names must not survive a revoked privacy setting.
         status = null
         notice = message
@@ -48,6 +53,21 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
     fun restoreLinkedPreference(value: Boolean) { linked = value }
     fun closeRequest(): ControlRequest? = if (connectedSession) request(Command.CLOSE) else null
 
+    fun showPage(value: Int) {
+        require(value in -1..4)
+        if (page == value && view.isNotEmpty()) return
+        page = value
+        view = token()
+        viewRevision++
+        catalogs.clear()
+        catalogErrors.clear()
+        status = status?.copy(appName = null, activityName = null)
+        sampledAt = null
+        grant = ""
+        pending = null
+        sent.clear()
+    }
+
     fun adjust(channel: Int, direction: Int): ControlRequest? = mutate(Command.ADJUST,
         channel = channel, direction = direction)
     fun mute(value: Boolean): ControlRequest? = mutate(Command.MUTE, value = value)
@@ -57,18 +77,22 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
         val capability = if (kind == "activities") Features.ACTIVITIES else Features.FILES
         if (!fresh || pending != null || capability !in status?.capabilities.orEmpty() ||
             sent.values.any { it.first.command == Command.CATALOG }) return null
+        catalogErrors.remove(kind)
         return record(ControlRequest(token(), session = session, sequence = sequence++,
-            command = Command.CATALOG, target = kind, offset = offset))
+            command = Command.CATALOG, target = kind, offset = offset,
+            page = page, view = view, viewRevision = viewRevision))
     }
 
     fun action(command: Command, target: String = "", item: String = "", value: Boolean? = null,
-               channel: Int = 0, direction: Int = 0, minutes: Int = 0): ControlRequest? {
+               channel: Int = 0, direction: Int = 0, minutes: Int = 0,
+               percent: Int = 0, displayMode: DisplayMode? = null): ControlRequest? {
         val feature = if (command == Command.SOURCE_PLAYBACK) {
             if (target == "activity") Features.ACTIVITIES else Features.GENERATOR
         } else Features.required(command)
         if (feature == null || feature !in status?.capabilities.orEmpty()) return null
         val result = mutate(command, channel, direction, value) ?: return null
-        val expanded = result.copy(target = target, item = item, minutes = minutes)
+        val expanded = result.copy(target = target, item = item, minutes = minutes,
+            percent = percent, displayMode = displayMode)
         sent[result.id] = expanded to clock()
         return expanded
     }
@@ -93,7 +117,8 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
     private fun request(command: Command, channel: Int = 0, direction: Int = 0,
                         value: Boolean? = null): ControlRequest {
         val result = ControlRequest(token(), session = session, sequence = sequence++, grant = grant,
-            command = command, channel = channel, direction = direction, linked = linked, value = value)
+            command = command, channel = channel, direction = direction, linked = linked, value = value,
+            page = page, view = view, viewRevision = viewRevision)
         return record(result)
     }
 
@@ -110,13 +135,20 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
             minimumSampleTime = clock()
             notice = "Unconfirmed; refreshing"
         }
-        expired.forEach { sent.remove(it) }
+        expired.forEach { id ->
+            sent.remove(id)?.first?.takeIf { it.command == Command.CATALOG }?.let { catalogErrors += it.target }
+        }
+        if (!fresh) {
+            status = status?.copy(appName = null, activityName = null)
+            catalogs.clear()
+        }
     }
 
     fun receive(response: ControlResponse) {
         tick()
         if (response.version != ControlProtocol.VERSION || response.session != session) return
         val (request, sentAt) = sent.remove(response.id) ?: return
+        if (request.viewRevision != viewRevision || request.view != view) return
         if (response.error in listOf("session", "disabled", "version")) {
             disconnect(if (response.error == "disabled") "Enable watch control on phone" else "Reconnecting")
             return
@@ -133,8 +165,10 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
                 else -> "Command rejected"
             }
         }
+        if (request.command == Command.CATALOG && response.error != null) catalogErrors += request.target
         if (response.revision <= revision || response.status == null || sentAt < minimumSampleTime) return
         revision = response.revision
+        if (status?.catalogRevision != response.status.catalogRevision) catalogs.clear()
         status = response.status
         response.catalog?.let { page ->
             val previous = catalogs[page.kind]

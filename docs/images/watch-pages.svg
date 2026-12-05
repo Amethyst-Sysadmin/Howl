@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img">
+<rect width="1200" height="660" rx="20" fill="#edf2f7"/>
+<text x="30" y="54" font-family="sans-serif" font-size="30" font-weight="bold" fill="#142335">Five pages, with continuous sideways navigation</text>
+<text x="30" y="88" font-family="sans-serif" font-size="19" fill="#41556d">Illustration — menu layout may vary. No personal device information is shown.</text>
+<rect x="30.0" y="120" width="212.0" height="440" rx="24" fill="#142335"/>
+<text x="50.0" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Power  1/5</text>
+<text x="50.0" y="206" font-family="sans-serif" font-size="16" fill="#ffffff">A power   − / +</text>
+<text x="50.0" y="244" font-family="sans-serif" font-size="16" fill="#ffffff">B power   − / +</text>
+<text x="50.0" y="282" font-family="sans-serif" font-size="16" fill="#ffffff">Interlinked chain</text>
+<text x="50.0" y="320" font-family="sans-serif" font-size="16" fill="#ffffff">Link is remembered</text>
+<text x="50.0" y="358" font-family="sans-serif" font-size="16" fill="#ffffff">Mute       Stop</text>
+<rect x="262.0" y="120" width="212.0" height="440" rx="24" fill="#142335"/>
+<text x="282.0" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Activity  2/5</text>
+<text x="282.0" y="206" font-family="sans-serif" font-size="16" fill="#ffffff">Play / Pause</text>
+<text x="282.0" y="244" font-family="sans-serif" font-size="16" fill="#ffffff">Restart activity</text>
+<text x="282.0" y="282" font-family="sans-serif" font-size="16" fill="#ffffff">Random probability</text>
+<text x="282.0" y="320" font-family="sans-serif" font-size="16" fill="#ffffff">−  0.00  +</text>
+<text x="282.0" y="358" font-family="sans-serif" font-size="16" fill="#ffffff">Scroll full list</text>
+<text x="282.0" y="396" font-family="sans-serif" font-size="16" fill="#ffffff">Footer: Discreet</text>
+<rect x="494.0" y="120" width="212.0" height="440" rx="24" fill="#142335"/>
+<text x="514.0" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Sleep timer  3/5</text>
+<text x="514.0" y="206" font-family="sans-serif" font-size="16" fill="#ffffff">Stop in:</text>
+<text x="514.0" y="244" font-family="sans-serif" font-size="16" fill="#ffffff">30 minutes</text>
+<text x="514.0" y="282" font-family="sans-serif" font-size="16" fill="#ffffff">− / + minutes</text>
+<text x="514.0" y="320" font-family="sans-serif" font-size="16" fill="#ffffff">15 / 30 / 60 min</text>
+<text x="514.0" y="358" font-family="sans-serif" font-size="16" fill="#ffffff">Start / Replace</text>
+<text x="514.0" y="396" font-family="sans-serif" font-size="16" fill="#ffffff">Cancel timer</text>
+<rect x="726.0" y="120" width="212.0" height="440" rx="24" fill="#142335"/>
+<text x="746.0" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Player  4/5</text>
+<text x="746.0" y="206" font-family="sans-serif" font-size="16" fill="#ffffff">Position</text>
+<text x="746.0" y="244" font-family="sans-serif" font-size="16" fill="#ffffff">Play / Pause</text>
+<text x="746.0" y="282" font-family="sans-serif" font-size="16" fill="#ffffff">−10 / +10 seconds</text>
+<text x="746.0" y="320" font-family="sans-serif" font-size="16" fill="#ffffff">Recent files</text>
+<text x="746.0" y="358" font-family="sans-serif" font-size="16" fill="#ffffff">Scroll full list</text>
+<text x="746.0" y="396" font-family="sans-serif" font-size="16" fill="#ffffff">Footer: Discreet</text>
+<rect x="958.0" y="120" width="212.0" height="440" rx="24" fill="#142335"/>
+<text x="978.0" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Generator  5/5</text>
+<text x="978.0" y="206" font-family="sans-serif" font-size="16" fill="#ffffff">Play / Pause</text>
+<text x="978.0" y="244" font-family="sans-serif" font-size="16" fill="#ffffff">Random</text>
+<text x="978.0" y="282" font-family="sans-serif" font-size="16" fill="#ffffff">Auto change</text>
+<text x="978.0" y="320" font-family="sans-serif" font-size="16" fill="#ffffff">A speed − / +</text>
+<text x="978.0" y="358" font-family="sans-serif" font-size="16" fill="#ffffff">B speed − / +</text>
+<text x="978.0" y="396" font-family="sans-serif" font-size="16" fill="#ffffff">Next -&gt; Power</text>
+<text x="30" y="612" font-family="sans-serif" font-size="19" fill="#41556d">Swipe from inside the page to change pages. A rightward swipe from the extreme left edge exits.</text>
+</svg>

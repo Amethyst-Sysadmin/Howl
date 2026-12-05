@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="660" viewBox="0 0 1200 660" role="img">
+<rect width="1200" height="660" rx="20" fill="#edf2f7"/>
+<text x="30" y="54" font-family="sans-serif" font-size="30" font-weight="bold" fill="#142335">Prompted installation helper</text>
+<text x="30" y="88" font-family="sans-serif" font-size="19" fill="#41556d">Illustration — menu layout may vary. No personal device information is shown.</text>
+<rect x="30.0" y="120" width="366.6666666666667" height="440" rx="24" fill="#142335"/>
+<text x="50.0" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Files kept together</text>
+<text x="50.0" y="206" font-family="sans-serif" font-size="19" fill="#ffffff">Phone APK -&gt; PHONE</text>
+<text x="50.0" y="244" font-family="sans-serif" font-size="19" fill="#ffffff">Watch APK -&gt; WATCH</text>
+<text x="50.0" y="282" font-family="sans-serif" font-size="19" fill="#ffffff">Install-Controller.ps1</text>
+<text x="50.0" y="320" font-family="sans-serif" font-size="19" fill="#ffffff">verification.json</text>
+<text x="50.0" y="358" font-family="sans-serif" font-size="19" fill="#ffffff">Extracted Platform Tools</text>
+<rect x="416.6666666666667" y="120" width="366.6666666666667" height="440" rx="24" fill="#142335"/>
+<text x="436.6666666666667" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Helper asks</text>
+<text x="436.6666666666667" y="206" font-family="sans-serif" font-size="19" fill="#ffffff">Full path to adb.exe</text>
+<text x="436.6666666666667" y="244" font-family="sans-serif" font-size="19" fill="#ffffff">Already paired? Y / N</text>
+<text x="436.6666666666667" y="282" font-family="sans-serif" font-size="19" fill="#ffffff">Pairing address + code</text>
+<text x="436.6666666666667" y="320" font-family="sans-serif" font-size="19" fill="#ffffff">Current connection address</text>
+<text x="436.6666666666667" y="358" font-family="sans-serif" font-size="19" fill="#ffffff">Which watch? (if several)</text>
+<rect x="803.3333333333334" y="120" width="366.6666666666667" height="440" rx="24" fill="#142335"/>
+<text x="823.3333333333334" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Check before installing</text>
+<text x="823.3333333333334" y="206" font-family="sans-serif" font-size="19" fill="#ffffff">Checksum verified</text>
+<text x="823.3333333333334" y="244" font-family="sans-serif" font-size="19" fill="#ffffff">Selected watch model</text>
+<text x="823.3333333333334" y="282" font-family="sans-serif" font-size="19" fill="#ffffff">Correct watch APK</text>
+<text x="823.3333333333334" y="320" font-family="sans-serif" font-size="19" fill="#ffffff">Install update? Y / N</text>
+<text x="823.3333333333334" y="358" font-family="sans-serif" font-size="19" fill="#ffffff">Success + version confirmed</text>
+<text x="30" y="612" font-family="sans-serif" font-size="19" fill="#41556d">Q cancels. Wrong checksum, wrong device type or an unreachable device stops installation.</text>
+</svg>

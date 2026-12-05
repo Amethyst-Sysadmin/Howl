@@ -29,6 +29,10 @@ class PhoneControllerTest {
             RecentFiles.clear()
             Prefs.watchShowNames.value = false
             Prefs.watchShowFileNames.value = false
+            Prefs.watchControl.value = true
+            WatchDisplay.close()
+            WatchDisplay.set(DisplayMode.DISCREET)
+            HowlControlHost.setActivityProbability(0)
         }
     }
     @After fun cleanup() { main { SleepTimer.set(0); Player.stopPlayer(); RecentFiles.clear(); WatchControl.phoneVisible = false } }
@@ -70,20 +74,21 @@ class PhoneControllerTest {
     @Test fun anonymousActivityCatalogHasStableAliasesAndNoDescriptiveIds() {
         main {
             val first = HowlControlHost.catalog("activities", 0)
-            assertEquals(8, first.items.size)
-            assertNotNull(first.nextOffset)
+            assertEquals(ActivityType.entries.size, first.items.size)
+            assertNull(first.nextOffset)
             first.items.forEach { item ->
                 assertNull(item.name)
                 assertTrue(item.alias.startsWith("Activity "))
                 assertTrue(item.id.matches(Regex("activity-[0-9]+")))
             }
-            Prefs.watchShowNames.value = true
+            WatchDisplay.view("fixture-page", 1)
+            WatchDisplay.set(DisplayMode.ALWAYS)
             val named = HowlControlHost.catalog("activities", 0)
             assertEquals(first.items.map { it.id }, named.items.map { it.id })
             assertTrue(named.items.all { !it.name.isNullOrBlank() })
         }
     }
-    @Test fun recentFileLoadsStoppedAndFilenamePermissionIsIndependent() {
+    @Test fun recentFileLoadsStoppedAndSharedDisplayControlsAllWatchNames() {
         val file = File(context.cacheDir, "controller-fixture.funscript")
         file.writeText("""{"version":"1.0","inverted":false,"range":90,"actions":[{"at":0,"pos":0},{"at":10000,"pos":100}]}""")
         try { main {
@@ -96,10 +101,48 @@ class PhoneControllerTest {
             assertFalse(Player.playerState.value.isPlaying)
             assertTrue(Player.playerState.value.activePulseSource is FunscriptPulseSource)
             assertEquals(0.0, Player.getCurrentPosition(), 0.001)
-            Prefs.watchShowFileNames.value = true
+            WatchDisplay.view("fixture-page", 3)
+            WatchDisplay.set(DisplayMode.ALWAYS)
             assertEquals(file.name, HowlControlHost.catalog("files", 0).items.single().name)
-            assertNull(HowlControlHost.catalog("activities", 0).items.first().name)
+            assertNotNull(HowlControlHost.catalog("activities", 0).items.first().name)
+            WatchDisplay.set(DisplayMode.DISCREET)
+            assertNull(HowlControlHost.catalog("files", 0).items.single().name)
         } } finally { file.delete() }
+    }
+    @Test fun probabilityUpdatesSharedPreferenceWithoutSwitchingOrStartingSource() {
+        main {
+            HowlControlHost.sourcePlayback("generator", true)
+            for (percent in listOf(0, 1, 100)) {
+                HowlControlHost.setActivityProbability(percent)
+                assertEquals(percent / 100f, Prefs.activityChangeProbability.value, 0.0001f)
+                assertEquals(percent, HowlControlHost.status().activityProbability)
+                assertSame(Generator, Player.playerState.value.activePulseSource)
+                assertTrue(Player.playerState.value.isPlaying)
+            }
+            Player.stopPlayer()
+            HowlControlHost.setActivityProbability(50)
+            assertFalse(Player.playerState.value.isPlaying)
+            assertThrows(IllegalArgumentException::class.java) { HowlControlHost.setActivityProbability(101) }
+            HowlControlHost.setActivityProbability(0)
+        }
+    }
+    @Test fun displayNamesFollowViewLifetimeAndMasterPermission() {
+        main {
+            WatchDisplay.view("fixture-page", 1)
+            WatchDisplay.set(DisplayMode.TEMPORARY)
+            assertNotNull(HowlControlHost.status().appName)
+            WatchDisplay.view("other-page", 3)
+            assertNull(HowlControlHost.status().appName)
+            WatchDisplay.set(DisplayMode.ALWAYS)
+            Prefs.watchControl.value = false
+            WatchControl.engine.revoke()
+            assertNull(HowlControlHost.status().appName)
+            assertEquals(DisplayMode.ALWAYS, WatchDisplay.status().mode)
+            Prefs.watchControl.value = true
+            WatchDisplay.view("reopened-page", 1)
+            assertNotNull(HowlControlHost.status().appName)
+            WatchDisplay.set(DisplayMode.DISCREET)
+        }
     }
     @Test fun missingRecentFileDoesNotStopAnotherSourceOrLeakItsPath() {
         main {

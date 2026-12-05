@@ -4,7 +4,7 @@
 
 The existing `/control/v1` paths, JSON version and four base capabilities stay compatible.
 New hosts may implement `ExtendedControlHost` and advertise `activities`, `sleep_timer`,
-`recent_files`, `seek`, and/or `generator`. Clients must not send an extension command unless
+`recent_files`, `seek`, `generator`, `activity_probability`, and/or `display_mode`. Clients must not send an extension command unless
 the corresponding capability is advertised. Older watches ignore added response fields; newer
 watches retain the original power controls with older hosts and explain unsupported pages.
 This remains a fixed-function interface, not a dashboard description or arbitrary preference API.
@@ -14,7 +14,7 @@ Additional request fields are `target` (source/catalogue kind), `item` (opaque h
 
 | Command | Arguments and behavior |
 | --- | --- |
-| `CATALOG` | `target`: `activities` or `files`; `offset`: 0..1000. Read-only, up to eight entries per page. |
+| `CATALOG` | `target`: `activities` or `files`; `offset`: 0..1000. Read-only. Return the whole bounded catalogue where its serialized envelope fits 8192 bytes; otherwise supply `nextOffset` and have the client fetch/merge remaining pages automatically. Hosts may return up to 80 entries per chunk. |
 | `SELECT_ACTIVITY` | `item`: opaque activity ID. Updates the prepared/current activity without selecting its source. |
 | `RESTART_ACTIVITY` | Restarts the prepared/current activity; never selects or starts its source. |
 | `SOURCE_PLAYBACK` | `target`: `activity` or `generator`; explicit `value`. Play selects and starts that source; Pause affects it only if it is the active source. |
@@ -24,6 +24,8 @@ Additional request fields are `target` (source/catalogue kind), `item` (opaque h
 | `GENERATOR_RANDOM` | Randomizes the configured generator once without selecting its source. |
 | `GENERATOR_AUTO` | Explicit `value` for automatic parameter changes. |
 | `GENERATOR_SPEED` | `channel`: 0/1; `direction`: -1/+1. Moves that channel 0.1 repetitions/sec within host limits. Power linking does not apply. |
+| `ACTIVITY_PROBABILITY` | Optional `activity_probability` capability; integer `percent`: 0..100, mapped to the phone's 0.00..1.00 preference. Explicitly sets and saves the value without starting, switching or restarting playback. |
+| `DISPLAY_MODE` | Optional `display_mode` capability; `displayMode`: `DISCREET`, `TEMPORARY` or `ALWAYS`. Sets the phone-owned watch-name policy. Requires a fresh single-use grant. Temporary disclosure requires an active watch page. |
 
 Status adds `source` (`activity`, `generator`, `file`, or `other`), optional `durationSeconds`,
 `seekable`, opaque `activityId`, optional `generator` (A/B speeds, automatic flag, speed bounds),
@@ -34,7 +36,7 @@ anonymous entries. The normal 8192-byte message limit still applies.
 
 All new mutations require fresh single-use grants and follow the existing sequence, debounce,
 duplicate and no-retry rules. Read-only catalogue requests do not advance the mutation barrier.
-Added errors are `unsupported` and `file_access`; never put private filenames into errors.
+Added errors are `unsupported`, `file_access`, `view` and `too_large`; never put private filenames into errors.
 Hosts increment `authorizationEpoch` on timer expiry or an equivalent host-side stop. The engine
 evaluates status and clears previous grants/cached responses when this changes, preventing a
 previously authorized delayed Play from undoing the stop.
@@ -42,7 +44,25 @@ previously authorized delayed Play from undoing the stop.
 The watch saves only its Link preference, scoped to the paired phone node, outside session state.
 Restoring this preference sends nothing. Phone-owned toggles always come from fresh status;
 there is no state-restoration command. Catalogues and names are cleared when a session closes or
-is revoked. New privacy permissions must revoke the current session on change.
+is revoked. Privacy changes invalidate older grants and cached responses.
+
+## Watch presentation (version 3 extensions)
+
+Status may add `activityProbability` (integer hundredths), `display` (mode and
+`temporaryAvailable`) and `catalogRevision`. Refresh catalogues when their revision changes.
+Requests include `page` (-1 when no page is visible, otherwise 0..4), a random `view` token and
+monotonically increasing `viewRevision`. Change the token/revision on every page transition,
+including leaving the visible UI, and include that context in subsequent polls and commands.
+Hosts implementing `WatchOptionsHost` reject previous-view packets and close the presentation
+lease on session closure/revocation. Clients reject previous-view responses and clear descriptive
+labels on staleness or page transition; adjacent/in-transition pages must not expose cached names.
+
+The phone persists DISCREET or ALWAYS; TEMPORARY exists only for the current connected watch
+page. Its lease expires without a heartbeat within three seconds. Leaving the page, backgrounding,
+disconnect or phone-process death returns temporary disclosure to DISCREET. ALWAYS remains saved
+but labels are sent only for an active page. The phone can set the same policy; showing its
+settings row is conditional on paired-watch control being enabled. Retired name switches do not
+migrate into permanent disclosure. Paths/document URIs never appear in watch messages.
 
 This is a small fixed-function controller contract, not a dashboard or scripting format. Reuse the
 `controller-core` Android library and the watch source, implement `ControlHost`, and build the watch
