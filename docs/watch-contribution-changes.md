@@ -75,7 +75,8 @@ versioning, signing and distribution.
 Recorded on the clean source: 80 JVM tests pass; phone/watch debug APKs build independently.
 The corresponding development validation has 122 JVM tests, 25 distinct watch UI checks (including large-font/round-screen
 visibility and progress layout), ten phone-adapter tests including an actual minute
-countdown, phone swap semantics and playback-clock reporting, and nine fake-ADB Windows PowerShell 5.1 installer scenarios. Emulator tests configure
+countdown, phone swap semantics and playback-clock reporting, and ten Windows PowerShell 5.1 installer
+checks (nine fake-ADB scenarios plus default-manifest lookup from another working folder). Emulator tests configure
 no output devices. Lint has no errors; existing phone warnings are recorded separately. The
 Aikido scanner is unavailable, so no external security scan is claimed.
 

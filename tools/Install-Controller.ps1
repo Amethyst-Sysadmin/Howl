@@ -2,7 +2,7 @@
 param(
     [ValidateSet('Watch', 'Phone')][string]$Target = 'Watch',
     [string]$AdbPath = '',
-    [string]$ManifestPath = (Join-Path $PSScriptRoot 'verification.json'),
+    [string]$ManifestPath = '',
     [switch]$VerifyOnly
 )
 
@@ -43,6 +43,10 @@ function Devices {
     }
 }
 try {
+    # Windows PowerShell 5.1 does not reliably expose PSScriptRoot in parameter defaults.
+    if ([string]::IsNullOrWhiteSpace($ManifestPath)) {
+        $ManifestPath = Join-Path $PSScriptRoot 'verification.json'
+    }
     Write-Host 'Controller update helper'
     Write-Host 'Updates preserve app data. Install the matching phone update before the watch update.'
     $manifestFull = [IO.Path]::GetFullPath($ManifestPath)

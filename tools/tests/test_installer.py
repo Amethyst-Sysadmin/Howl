@@ -1,5 +1,5 @@
 from pathlib import Path
-import hashlib, json, os, subprocess, zipfile, tempfile
+import hashlib, json, os, subprocess, zipfile, tempfile, shutil
 
 root=Path(__file__).resolve().parents[2]
 qa_session=tempfile.TemporaryDirectory(prefix='controller-installer-qa-')
@@ -83,4 +83,12 @@ run('bad-hash',expected=1,alter=lambda m:m['watch'].update(sha256='0'*64))
 run('invalid-package',expected=1,alter=lambda m:[m[k].update(applicationId='bad;command') for k in ['phone','watch']])
 run('refused-port','Y\nwatch.local:12345\n',mode='NONE',expected=1)
 run('first-pair','N\nwatch.local:12346\n123456\nwatch.local:12345\nY\n',mode='PAIR',serial='qa-watch')
-print('Nine isolated PowerShell 5.1 installer scenarios passed; no real ADB/device was used.')
+# Exercise the exact documented default without ManifestPath, from another working folder.
+shutil.copyfile(root/'tools/Install-Controller.ps1',qa/'Install-Controller.ps1')
+(qa/'verification.json').write_text(json.dumps(base),encoding='utf-8')
+result=subprocess.run([str(pwsh),'-NoProfile','-ExecutionPolicy','Bypass','-File',
+    str(qa/'Install-Controller.ps1'),'-VerifyOnly'],cwd=root,text=True,capture_output=True,timeout=40)
+assert result.returncode==0, result.stdout+result.stderr
+assert 'Verification complete. No ADB or device operations performed.' in result.stdout, result.stdout
+print('default-manifest-from-other-folder: passed')
+print('Ten isolated PowerShell 5.1 installer scenarios passed; no real ADB/device was used.')
