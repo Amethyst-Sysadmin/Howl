@@ -5,13 +5,13 @@ plugins {
 }
 android {
     namespace = "dev.control.watch"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig {
         applicationId = providers.gradleProperty("controllerApplicationId").getOrElse("com.example.howl")
         minSdk = 30
         targetSdk = 37
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }

@@ -23,12 +23,13 @@ object WatchControl {
     )
 }
 
-object HowlControlHost : ExtendedControlHost, WatchOptionsHost {
+object HowlControlHost : ExtendedControlHost, WatchOptionsHost, ChannelSwapHost {
     private val handler = RequestHandler()
     override val authorizationEpoch: Long get() = SleepTimer.epoch.get() + WatchDisplay.epoch
     override fun watchView(view: String, page: Int) = WatchDisplay.view(view, page)
     override fun watchClosed() = WatchDisplay.close()
     override fun setDisplay(mode: DisplayMode) = WatchDisplay.set(mode)
+    override fun swapChannels(value: Boolean) = MainOptions.setSwapChannels(value)
     override fun setActivityProbability(percent: Int) {
         require(percent in 0..100)
         Prefs.activityChangeProbability.value = percent / 100f
@@ -55,7 +56,7 @@ object HowlControlHost : ExtendedControlHost, WatchOptionsHost {
                 ActivityHost.currentActivity.value.type.displayName else null,
             capabilities = listOf("adjust", "linked", "mute", "playback", Features.ACTIVITIES,
                 Features.TIMER, Features.FILES, Features.SEEK, Features.GENERATOR,
-                Features.DISPLAY, Features.ACTIVITY_PROBABILITY),
+                Features.DISPLAY, Features.ACTIVITY_PROBABILITY, Features.SWAP),
             source = when (source) { ActivityHost -> "activity"; Generator -> "generator"
                 is HWLPulseSource, is FunscriptPulseSource -> "file"; else -> "other" },
             durationSeconds = source?.duration,
@@ -67,6 +68,8 @@ object HowlControlHost : ExtendedControlHost, WatchOptionsHost {
             display = display,
             activityProbability = kotlin.math.round(Prefs.activityChangeProbability.value * 100).toInt().coerceIn(0, 100),
             catalogRevision = RecentFiles.changes.value.toLong() * 1_000_000L + WatchDisplay.epoch,
+            swapped = options.swap_channels,
+            playbackRate = Player.playhead.speed.takeIf { it.isFinite() && it >= 0 && Player.playhead.mode == Playhead.Mode.TIME_ACCURATE },
         )
     }
 

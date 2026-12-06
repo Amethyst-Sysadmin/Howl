@@ -240,12 +240,12 @@ watch support. Return to step 2 and install the **phone** APK. Updating only the
 1. Keep Howl open on the phone and choose the source/activity you want to use there.
 2. Open **Control** on the watch. Wait for current A/B values and enabled controls.
 3. Check that the watch's displayed values follow changes made on the phone. Then try individual
-   adjustments, the chain link, Mute and Stop as appropriate to your normal setup.
+   adjustments, the chain link, Mute, Swap and Stop as appropriate to your normal setup.
 4. Swipe sideways from **inside the page**, away from the left edge, for
    **Power → Activity → Sleep timer → Player → Generator → Power**. Swipe the other way to go
    backwards, including Power → Generator. A rightward swipe starting at the extreme left edge
    exits Control; the crown also returns to the watch face.
-   Within a page, **scroll vertically** for controls that do not fit. Stop and Mute stay at the bottom.
+   Within a page, **scroll vertically** for controls that do not fit. Mute, Swap and Stop/Play stay at the bottom as icons.
 5. Browsing pages changes nothing on the phone. On Activity or Generator, press that page's
    **Play** to start its source; **Pause** appears when that source is playing. Selecting an
    activity changes it live if Activity is already playing; otherwise it prepares the choice.
@@ -253,6 +253,22 @@ watch support. Return to step 2 and install the **phone** APK. Updating only the
    reflect the phone's current state. Reopening never starts playback or reissues old commands.
 
 ![Illustrated five-page navigation and sleep timer controls](images/watch-pages.svg)
+
+The common footer uses three 48dp buttons: **speaker = Mute/Unmute**, **opposing arrows =
+Swap channels**, and **square = Stop** (or a Play triangle on the stopped Power page). Swap
+controls the same setting as the phone button and highlights its confirmed active state. It
+swaps the signal patterns without exchanging the numeric power settings or limits. Reopening
+Control reads the phone state; it never replays a saved swap command.
+
+On **Player**, tap the progress readout to cycle **stopwatch / Elapsed**, **hourglass / Remaining**,
+and **Percentage**, which shows both percent played and percent left. The watch remembers this
+display choice across reopening. Remaining is file time at the current playback speed, not the
+Sleep timer. For unknown/indefinite length, it shows **Unknown length** instead of inventing a
+percentage. The readout uses the existing one-second phone status checks; between them it can
+estimate locally from the reported playback rate. Approximate time values have a tilde (~).
+Counts freeze when feedback is stale and reset to fresh phone state after seek/pause/source/speed
+changes. Recording clocks and older hosts without a rate use confirmed snapshots only. Tapping
+this readout never sends a playback command or adds a phone query.
 
 To use the **Sleep timer**, swipe to its page, choose 15/30/60 minutes or adjust by one minute,
 then scroll to **Start timer**. Merely selecting a duration does not start it. The countdown appears

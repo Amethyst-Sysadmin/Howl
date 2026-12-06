@@ -35,7 +35,7 @@ class ControlActivity : ComponentActivity() {
             val state by model.ui.collectAsStateWithLifecycle()
             MaterialTheme { ControllerPages(state, model::adjust, model::linked, model::mute,
                 model::playback, { model.stopPlayback() }, model::page, model::catalog, model::action,
-                model::option, { finish() }) }
+                model::option, { finish() }, model::progressMode) }
         }
     }
     override fun onStart() { super.onStart(); model.start() }

@@ -8,7 +8,7 @@
 <text x="50.0" y="244" font-family="sans-serif" font-size="16" fill="#ffffff">B power   − / +</text>
 <text x="50.0" y="282" font-family="sans-serif" font-size="16" fill="#ffffff">Interlinked chain</text>
 <text x="50.0" y="320" font-family="sans-serif" font-size="16" fill="#ffffff">Link is remembered</text>
-<text x="50.0" y="358" font-family="sans-serif" font-size="16" fill="#ffffff">Mute       Stop</text>
+<text x="50.0" y="358" font-family="sans-serif" font-size="16" fill="#ffffff">Mute / Swap / Stop</text>
 <rect x="262.0" y="120" width="212.0" height="440" rx="24" fill="#142335"/>
 <text x="282.0" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Activity  2/5</text>
 <text x="282.0" y="206" font-family="sans-serif" font-size="16" fill="#ffffff">Play / Pause</text>
@@ -27,7 +27,7 @@
 <text x="514.0" y="396" font-family="sans-serif" font-size="16" fill="#ffffff">Cancel timer</text>
 <rect x="726.0" y="120" width="212.0" height="440" rx="24" fill="#142335"/>
 <text x="746.0" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Player  4/5</text>
-<text x="746.0" y="206" font-family="sans-serif" font-size="16" fill="#ffffff">Position</text>
+<text x="746.0" y="206" font-family="sans-serif" font-size="16" fill="#ffffff">Tap time / %</text>
 <text x="746.0" y="244" font-family="sans-serif" font-size="16" fill="#ffffff">Play / Pause</text>
 <text x="746.0" y="282" font-family="sans-serif" font-size="16" fill="#ffffff">−10 / +10 seconds</text>
 <text x="746.0" y="320" font-family="sans-serif" font-size="16" fill="#ffffff">Recent files</text>
@@ -42,4 +42,5 @@
 <text x="978.0" y="358" font-family="sans-serif" font-size="16" fill="#ffffff">B speed − / +</text>
 <text x="978.0" y="396" font-family="sans-serif" font-size="16" fill="#ffffff">Next -&gt; Power</text>
 <text x="30" y="612" font-family="sans-serif" font-size="19" fill="#41556d">Swipe from inside the page to change pages. A rightward swipe from the extreme left edge exits.</text>
+<text x="30" y="584" font-family="sans-serif" font-size="17" fill="#41556d">Every page: Mute, Swap, Stop/Play icons. Player: tap elapsed / remaining / percentages.</text>
 </svg>

@@ -33,6 +33,9 @@ class PhoneControllerTest {
             WatchDisplay.close()
             WatchDisplay.set(DisplayMode.DISCREET)
             HowlControlHost.setActivityProbability(0)
+            MainOptions.setSwapChannels(false)
+            Player.playhead.setMode(Playhead.Mode.TIME_ACCURATE)
+            Player.playhead.setSpeed(1.0)
         }
     }
     @After fun cleanup() { main { SleepTimer.set(0); Player.stopPlayer(); RecentFiles.clear(); WatchControl.phoneVisible = false } }
@@ -173,6 +176,34 @@ class PhoneControllerTest {
             assertEquals(b, MainOptions.state.value.channelBPower)
             assertTrue(SleepTimer.status().expired)
             assertTrue(SleepTimer.epoch.get() > 0)
+        }
+    }
+    @Test fun swapMatchesPhoneControlAndPreservesPowerAndPlaybackState() {
+        main {
+            HowlControlHost.sourcePlayback("generator", true)
+            val before = MainOptions.state.value
+            HowlControlHost.swapChannels(true)
+            assertTrue(MainOptions.state.value.swapChannels)
+            assertEquals(true, HowlControlHost.status().swapped)
+            assertEquals(before.channelAPower, MainOptions.state.value.channelAPower)
+            assertEquals(before.channelBPower, MainOptions.state.value.channelBPower)
+            assertSame(Generator, Player.playerState.value.activePulseSource)
+            assertTrue(Player.playerState.value.isPlaying)
+            HowlControlHost.swapChannels(true)
+            assertTrue(MainOptions.state.value.swapChannels)
+            HowlControlHost.swapChannels(false)
+            assertEquals(false, HowlControlHost.status().swapped)
+        }
+    }
+    @Test fun progressReportsActualClockSpeedAndDisablesInterpolationForRecordingClock() {
+        main {
+            Player.stopPlayer()
+            Player.playhead.setSpeed(2.0)
+            assertEquals(2.0, HowlControlHost.status().playbackRate!!, 0.0001)
+            Player.playhead.setMode(Playhead.Mode.PULSE_ACCURATE)
+            assertNull(HowlControlHost.status().playbackRate)
+            Player.playhead.setMode(Playhead.Mode.TIME_ACCURATE)
+            Player.playhead.setSpeed(1.0)
         }
     }
 }

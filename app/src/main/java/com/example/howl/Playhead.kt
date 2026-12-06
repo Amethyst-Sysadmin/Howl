@@ -34,6 +34,7 @@ class Playhead {
     private var anchorTime: TimeMark? = null // set to null when playback is stopped
     private var anchorPosition: Double = 0.0
     private var playbackSpeed: Double = 1.0
+    val speed: Double get() = playbackSpeed
 
     // --- Fractional tick accumulator for PULSE_ACCURATE mode ---
     private var tickAccumulator: Double = 0.0

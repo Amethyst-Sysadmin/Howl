@@ -19,7 +19,7 @@ enum class Command {
     OPEN, STATUS, ADJUST, MUTE, PLAYBACK, CLOSE,
     CATALOG, SELECT_ACTIVITY, RESTART_ACTIVITY, SOURCE_PLAYBACK, SLEEP_TIMER,
     LOAD_FILE, SEEK, GENERATOR_RANDOM, GENERATOR_AUTO, GENERATOR_SPEED,
-    ACTIVITY_PROBABILITY, DISPLAY_MODE
+    ACTIVITY_PROBABILITY, DISPLAY_MODE, SWAP_CHANNELS
 }
 
 object Features {
@@ -30,6 +30,7 @@ object Features {
     const val GENERATOR = "generator"
     const val ACTIVITY_PROBABILITY = "activity_probability"
     const val DISPLAY = "display_mode"
+    const val SWAP = "swap_channels"
     fun required(command: Command): String? = when (command) {
         Command.SELECT_ACTIVITY, Command.RESTART_ACTIVITY -> ACTIVITIES
         Command.SLEEP_TIMER -> TIMER
@@ -38,6 +39,7 @@ object Features {
         Command.GENERATOR_RANDOM, Command.GENERATOR_AUTO, Command.GENERATOR_SPEED -> GENERATOR
         Command.ACTIVITY_PROBABILITY -> ACTIVITY_PROBABILITY
         Command.DISPLAY_MODE -> DISPLAY
+        Command.SWAP_CHANNELS -> SWAP
         else -> null
     }
 }
@@ -89,7 +91,12 @@ data class ControlStatus(
     val activityProbability: Int? = null,
     val display: DisplayStatus? = null,
     val catalogRevision: Long = 0,
+    val swapped: Boolean? = null,
+    val playbackRate: Double? = null,
 )
+
+/** Optional explicit state assignment; a duplicate command must never toggle twice. */
+interface ChannelSwapHost { fun swapChannels(value: Boolean) }
 
 @Serializable enum class DisplayMode { DISCREET, TEMPORARY, ALWAYS }
 @Serializable data class DisplayStatus(val mode: DisplayMode = DisplayMode.DISCREET,

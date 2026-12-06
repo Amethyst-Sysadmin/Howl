@@ -24,6 +24,8 @@ data class WatchUiState(
     val catalogs: Map<String, CatalogPage> = emptyMap(),
     val entry: Int = 0,
     val catalogErrors: Set<String> = emptySet(),
+    val progress: PlaybackProgress? = null,
+    val progressMode: ProgressMode = ProgressMode.ELAPSED,
 )
 
 class ControlViewModel(application: Application) : AndroidViewModel(application), MessageClient.OnMessageReceivedListener {
@@ -36,6 +38,8 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     private var job: Job? = null
     private var generation = 0
     private val preferences = WatchPreferences(application)
+    private val progress = PlaybackProgressEstimator(SystemClock::elapsedRealtime)
+    private var progressMode = preferences.progressMode()
     private var catalogKind: String? = null
     private var entry = 0
 
@@ -107,6 +111,11 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     fun mute() { client.mute(if (client.fresh) client.status?.muted != true else true)?.let { send(it, generation) } }
     fun playback() { client.playback(if (client.fresh) client.status?.playing != true else false)?.let { send(it, generation) } }
     fun stopPlayback() { client.playback(false)?.let { send(it, generation) } }
+    fun progressMode() {
+        progressMode = progressMode.next()
+        preferences.setProgressMode(progressMode)
+        publish()
+    }
     fun action(command: Command, target: String = "", item: String = "", value: Boolean? = null,
                channel: Int = 0, direction: Int = 0, minutes: Int = 0) {
         client.action(command, target, item, value, channel, direction, minutes)?.let { send(it, generation) }
@@ -143,7 +152,9 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
             ControlProtocol.json.decodeFromString<ControlResponse>(event.data.decodeToString())
         }.getOrNull() ?: return
         viewModelScope.launch {
+            val previousRevision = client.snapshotRevision
             client.receive(response)
+            if (client.snapshotRevision != previousRevision) progress.sample(client.status)
             peer?.let { client.restoreLinkedPreference(preferences.linked(it)) }
             publish()
             catalogKind?.takeIf { it !in client.catalogErrors }?.let { kind ->
@@ -158,7 +169,8 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
         mutableUi.value = WatchUiState(client.status, peer != null && client.connectedSession,
             client.fresh, client.pending != null, client.linked,
             if (client.connectedSession && !client.fresh) "Stale feedback" else client.notice,
-            client.catalogs.toMap(), entry, client.catalogErrors.toSet())
+            client.catalogs.toMap(), entry, client.catalogErrors.toSet(),
+            client.status?.let { progress.current(client.fresh) }, progressMode)
     }
 
     override fun onCleared() { stop() }

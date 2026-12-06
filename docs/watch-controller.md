@@ -1,4 +1,4 @@
-# Paired watch controller (version 3)
+# Paired watch controller (version 4)
 
 This contribution adds a generic **Control** Wear OS app and a phone adapter within Howl.
 It uses Wear OS Data Layer and Google Play services. Bluetooth can carry the connection;
@@ -17,7 +17,9 @@ Apple Watch is outside scope. Device names in verification records identify test
 Swipe inside the display to move through Power, Activity, Sleep timer, Player and Generator.
 The sequence wraps in either direction. A rightward swipe from the extreme left edge exits;
 the crown provides another exit. Scroll vertically within a page. Browsing never selects a
-source or starts playback. Mute and Stop remain accessible at the bottom.
+source or starts playback. The common bottom row has Mute, Swap and Stop/Play icons, each with
+a 48dp target and accessible action/state descriptions. Swap uses the same signal routing as
+the phone button, shows confirmed state and never changes the numeric power settings/limits.
 
 - **Power:** independent A/B steps use existing phone limits and steps. Link preserves the
   difference between channels, stopping both together at either limit or zero; it never
@@ -39,6 +41,13 @@ source or starts playback. Mute and Stop remain accessible at the bottom.
   recent files. Open a supported file on the phone to add it. Selecting a recent file loads it
   stopped at its beginning; Play is explicit. Failed loads preserve the previous source. The
   phone can load, forget and clear history. Document access may require reopening with its picker.
+  Tap the progress readout to cycle stopwatch/Elapsed, hourglass/Remaining and Percentage
+  (both played and left). This local display choice persists across watch reopening. It reuses
+  the existing one-second status polls and counts locally at the reported playback speed between
+  them; approximate time values have a tilde. Staleness freezes the count and fresh phone state
+  resets it, including after seek/pause/source/rate changes. Unknown length has no invented
+  percentage/remaining time. Recording clocks and older hosts without a rate use snapshots only.
+  Remaining is file time, not a new sleep timer or playback command.
 - **Generator:** source Play/Pause, Random, automatic changes and separate A/B speed in existing
   0.1 repetitions/sec steps/bounds. Power linking does not link speed. Detailed editing remains
   on the phone. Manual touch controls, tiles, complications and hold-to-repeat remain deferred.

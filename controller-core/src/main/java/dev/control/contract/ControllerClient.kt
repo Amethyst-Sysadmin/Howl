@@ -9,6 +9,7 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
     var pending: String? = null; private set
     private var sequence = 0L
     private var revision = -1L
+    val snapshotRevision: Long get() = revision
     private var sampledAt: Long? = null
     private var minimumSampleTime = 0L
     private var lastTap = Long.MIN_VALUE / 2

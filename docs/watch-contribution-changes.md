@@ -1,6 +1,6 @@
 # Howl watch contribution: complete change inventory
 
-This inventory describes the clean contribution relative to original source snapshot `9a17d10`.
+This inventory describes the clean contribution relative to official Howl 2.2.2 snapshot `04e9aa9`.
 It is a proposed contribution, not an official Howl release. Recheck the current upstream target
 and regenerate the diff before submitting a PR. The maintainer controls acceptance, naming,
 versioning, signing and distribution.
@@ -8,11 +8,19 @@ versioning, signing and distribution.
 ## User-facing features
 
 - Optional paired Wear OS controller with five pages: Power, Activity, Sleep timer, Player and
-  Generator. Interior swipes wrap in both directions; left-edge swipe dismisses. Mute and Stop
+  Generator. Interior swipes wrap in both directions; left-edge swipe dismisses. Mute, channel Swap and Stop/Play
   stay reachable, including small round layouts and larger fonts. The launcher label is Control.
 - Independent A/B power steps and offset-preserving Link using existing limits. Save Link per
   paired phone. Play/Pause, Stop/Mute and feedback reflect the phone; browsing never starts or
   switches playback. Existing phone-owned toggles come from fresh state without command replay.
+- Channel Swap on every page uses the existing phone swap setting. Its confirmed state follows
+  the phone; it does not swap numeric power/limit settings or change source/playback. Older peers
+  without the optional capability keep their other controls and show Swap disabled.
+- Tap Player progress to cycle elapsed time (stopwatch), remaining time (hourglass) and played/
+  remaining percentages. Remember this local watch preference. Display-only monotonic updates use
+  actual reported playback speed, replace their anchor on fresh snapshots and freeze when stale.
+  Recording-clock/unknown-speed playback uses snapshots only; unknown durations show no invented
+  remaining time or percentage. Keep existing freshness polling; no extra radio requests.
 - Full scrolling activity catalogue, select/restart and explicit source Play/Pause. Random
   activity change probability adjusts the existing saved phone setting in 0.01 steps, 0.00–1.00.
   Zero disables automatic changes. Editing it never starts/restarts playback or forces a change.
@@ -37,7 +45,7 @@ versioning, signing and distribution.
 ## Integration, dependencies and behavioral changes
 
 - Add controller-core library and wear application, Gradle wiring, Wear Compose Material3 1.7.2
-  and Google Play services Wearable 20.0.1. Preserve existing phone SDK targets/version/identity.
+  and Google Play services Wearable 20.0.1. Preserve official phone SDK targets/version/identity (2.2.2 / 222).
   Phone support targets Android phones across manufacturers, with a build minimum of API 26;
   the watch minimum is API 30. Compatible Google Play services and watch-specific pairing
   requirements apply. Device-specific verification does not establish universal compatibility.
@@ -64,10 +72,10 @@ versioning, signing and distribution.
 
 ## Verification and limits
 
-Recorded on the clean source: 71 JVM tests pass; phone/watch debug APKs build independently.
-The corresponding development validation has 113 JVM tests, 20 watch UI tests plus three
-post-animation/safety-visibility checks, eight phone-adapter tests including an actual minute
-countdown, and nine fake-ADB Windows PowerShell 5.1 installer scenarios. Emulator tests configure
+Recorded on the clean source: 80 JVM tests pass; phone/watch debug APKs build independently.
+The corresponding development validation has 122 JVM tests, 25 distinct watch UI checks (including large-font/round-screen
+visibility and progress layout), ten phone-adapter tests including an actual minute
+countdown, phone swap semantics and playback-clock reporting, and nine fake-ADB Windows PowerShell 5.1 installer scenarios. Emulator tests configure
 no output devices. Lint has no errors; existing phone warnings are recorded separately. The
 Aikido scanner is unavailable, so no external security scan is claimed.
 
@@ -79,7 +87,10 @@ sequential/shuffle playback are separate proposals and are not included in this 
 
 ## Exact changed-file list
 
-The following list includes the complete branch difference from `9a17d10`, including this file.
+The following list includes the complete contribution difference from `04e9aa9`, including this file.
+Official 2.2.2 changes are the baseline, not proposed controller changes. Both pairs build using
+the official Gradle 9.9.2 / AGP 9.5.3 / Kotlin 2.4.21 / Android 37.2 toolchain. The private
+validation retains its separate identity and custom activities; neither is part of this list.
 
 ```text
 .gitignore
@@ -94,6 +105,7 @@ app/src/main/java/com/example/howl/HowlApp.kt
 app/src/main/java/com/example/howl/MainOptions.kt
 app/src/main/java/com/example/howl/Player.kt
 app/src/main/java/com/example/howl/PlayerService.kt
+app/src/main/java/com/example/howl/Playhead.kt
 app/src/main/java/com/example/howl/Preferences.kt
 app/src/main/java/com/example/howl/RecentFileBook.kt
 app/src/main/java/com/example/howl/Settings.kt
@@ -114,11 +126,14 @@ controller-core/src/main/java/dev/control/contract/ControlEngine.kt
 controller-core/src/main/java/dev/control/contract/ControllerClient.kt
 controller-core/src/main/java/dev/control/contract/DeadlineTimer.kt
 controller-core/src/main/java/dev/control/contract/DisplayPolicy.kt
+controller-core/src/main/java/dev/control/contract/PlaybackProgress.kt
 controller-core/src/main/java/dev/control/contract/Protocol.kt
+controller-core/src/test/java/dev/control/contract/ChannelSwapTest.kt
 controller-core/src/test/java/dev/control/contract/ControlEngineTest.kt
 controller-core/src/test/java/dev/control/contract/ControllerClientTest.kt
 controller-core/src/test/java/dev/control/contract/DeadlineTimerTest.kt
 controller-core/src/test/java/dev/control/contract/ExtendedControlTest.kt
+controller-core/src/test/java/dev/control/contract/PlaybackProgressTest.kt
 controller-core/src/test/java/dev/control/contract/WatchOptionsTest.kt
 docs/controller-interface.md
 docs/images/watch-pages.svg
@@ -136,14 +151,15 @@ tools/Install-Controller.ps1
 tools/tests/test_installer.py
 wear/.gitignore
 wear/build.gradle.kts
-wear/src/androidTest/java/dev/control/watch/ControllerPagesTest.kt
 wear/src/androidTest/java/dev/control/watch/ControlScreenTest.kt
+wear/src/androidTest/java/dev/control/watch/ControllerPagesTest.kt
 wear/src/main/AndroidManifest.xml
 wear/src/main/java/dev/control/watch/ControlActivity.kt
-wear/src/main/java/dev/control/watch/ControllerPages.kt
 wear/src/main/java/dev/control/watch/ControlViewModel.kt
+wear/src/main/java/dev/control/watch/ControllerPages.kt
 wear/src/main/java/dev/control/watch/WatchPreferences.kt
 wear/src/main/res/drawable/ic_control.xml
+wear/src/main/res/drawable/ic_swap.xml
 wear/src/main/res/values/strings.xml
 wear/src/main/res/xml/backup_rules.xml
 wear/src/main/res/xml/data_extraction_rules.xml

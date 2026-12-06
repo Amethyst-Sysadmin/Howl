@@ -2,6 +2,7 @@ package dev.control.watch
 
 import android.content.Context
 import android.annotation.SuppressLint
+import dev.control.contract.ProgressMode
 
 /** Only local choices. Remote playback/mute/automatic settings must always come from the phone. */
 class WatchPreferences(context: Context) {
@@ -11,4 +12,9 @@ class WatchPreferences(context: Context) {
     fun setLinked(phone: String, value: Boolean) {
         store.edit().putBoolean("linked_$phone", value).commit()
     }
+    fun progressMode() = runCatching {
+        ProgressMode.valueOf(store.getString("progress_mode", ProgressMode.ELAPSED.name)!!)
+    }.getOrDefault(ProgressMode.ELAPSED)
+    @SuppressLint("ApplySharedPref", "UseKtx")
+    fun setProgressMode(mode: ProgressMode) { store.edit().putString("progress_mode", mode.name).commit() }
 }

@@ -105,6 +105,11 @@ class ControlEngine(
                     }
                     Command.CLOSE -> { grants.clear(); (host as? WatchOptionsHost)?.watchClosed() }
                     Command.OPEN, Command.STATUS -> Unit
+                    Command.SWAP_CHANNELS -> {
+                        val channels = host as? ChannelSwapHost
+                        if (channels == null || Features.SWAP !in host.status().capabilities) failure = "unsupported"
+                        else channels.swapChannels(requireNotNull(request.value))
+                    }
                     Command.DISPLAY_MODE, Command.ACTIVITY_PROBABILITY -> {
                         val options = host as? WatchOptionsHost
                         if (options == null || Features.required(request.command) !in host.status().capabilities)

@@ -5,7 +5,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -22,29 +21,38 @@ import kotlin.math.hypot
 class ControllerPagesTest {
     @get:Rule val compose = createComposeRule()
     private val commands = mutableListOf<Command>()
+    private val swaps = mutableListOf<Boolean?>()
     private val status = ControlStatus(ChannelStatus(200, 200, 1), ChannelStatus(30, 80, 1),
         muted = true, playing = true, ready = true, source = "activity", seekable = true,
         activityId = "opaque", sleep = SleepStatus(), generator = GeneratorStatus(0.5, 1.0, true),
         capabilities = listOf("adjust", "linked", "mute", "playback", Features.ACTIVITIES,
             Features.TIMER, Features.FILES, Features.SEEK, Features.GENERATOR, Features.DISPLAY,
-            Features.ACTIVITY_PROBABILITY), activityProbability = 50, display = DisplayStatus(temporaryAvailable = true))
+            Features.ACTIVITY_PROBABILITY, Features.SWAP), activityProbability = 50,
+        display = DisplayStatus(temporaryAvailable = true), swapped = false)
     private fun render(value: ControlStatus = status, fresh: Boolean = true, large: Boolean = false) {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, if (large) 1.3f else 1f)) {
                 MaterialTheme {
                     val live = remember { mutableStateOf(value) }
+                    val progressMode = remember { mutableStateOf(ProgressMode.ELAPSED) }
                     ControllerPages(WatchUiState(live.value, true, fresh, linked = true, message = "Connected",
                         catalogs = mapOf("activities" to CatalogPage("activities", listOf(CatalogItem("opaque", "Activity 1"))),
-                            "files" to CatalogPage("files", listOf(CatalogItem("file", "File 1"))))),
+                            "files" to CatalogPage("files", listOf(CatalogItem("file", "File 1")))), progressMode = progressMode.value),
                         { _, _ -> commands += Command.ADJUST }, {}, { commands += Command.MUTE },
                         { commands += Command.PLAYBACK }, { commands += Command.PLAYBACK }, {}, { _, _ -> },
-                        { command, _, _, _, _, _, _ -> commands += command },
+                        { command, _, _, newValue, _, _, _ ->
+                            commands += command
+                            if (command == Command.SWAP_CHANNELS) {
+                                swaps += newValue
+                                live.value = live.value.copy(swapped = newValue)
+                            }
+                        },
                         { command, percent, mode ->
                             commands += command
                             live.value = if (mode != null) live.value.copy(display = DisplayStatus(mode, true))
                                 else live.value.copy(activityProbability = percent)
-                        }, { commands += Command.CLOSE })
+                        }, { commands += Command.CLOSE }, { progressMode.value = progressMode.value.next() })
                 }
             }
         }
@@ -57,8 +65,9 @@ class ControllerPagesTest {
         render()
         for (page in listOf("Power", "Activity", "Sleep timer", "Player", "Generator")) {
             compose.onNodeWithText("$page  ${listOf("Power", "Activity", "Sleep timer", "Player", "Generator").indexOf(page) + 1}/5").assertIsDisplayed()
-            compose.onNodeWithText("Stop").assertIsDisplayed()
-            compose.onNodeWithText("Unmute").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Stop").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Unmute").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Swap channels").assertIsDisplayed().assertIsEnabled()
             if (page != "Generator") next()
         }
         compose.runOnIdle { assertTrue(commands.isEmpty()) }
@@ -101,16 +110,23 @@ class ControllerPagesTest {
         render(large = true)
         compose.onNodeWithText("200").assertIsDisplayed()
         compose.onNodeWithContentDescription("Unlink channels").assertIsDisplayed()
-        compose.onNodeWithText("Unmute").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Unmute").assertIsDisplayed()
         val bounds = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        for (label in listOf("200", "30", "Power  1/5", "Unmute", "Stop")) {
+        for (label in listOf("200", "30", "Power  1/5")) {
             val text = compose.onNodeWithText(label, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             for (corner in listOf(text.topLeft, text.topRight, text.bottomLeft, text.bottomRight)) {
                 assertTrue("$label must fit inside the round display: $text", hypot((corner.x-bounds.center.x).toDouble(),
                     (corner.y-bounds.center.y).toDouble()) <= bounds.width / 2)
             }
         }
-        for (label in listOf("Increase A", "Decrease A", "Increase B", "Decrease B", "Unlink channels")) {
+        for (tag in listOf("footer-muted-icon", "footer-swap-icon", "footer-stop-icon")) {
+            val icon = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            for (corner in listOf(icon.topLeft, icon.topRight, icon.bottomLeft, icon.bottomRight)) {
+                assertTrue("$tag fits within the round display: $icon, viewport $bounds", hypot((corner.x-bounds.center.x).toDouble(),
+                    (corner.y-bounds.center.y).toDouble()) <= bounds.width / 2)
+            }
+        }
+        for (label in listOf("Increase A", "Decrease A", "Increase B", "Decrease B", "Unlink channels", "Unmute", "Swap channels", "Stop")) {
             val target = compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
             assertTrue("$label retains a 48dp target", target.width >= 96 && target.height >= 96)
         }
@@ -176,8 +192,8 @@ class ControllerPagesTest {
     @Test fun largerSleepHeadingFitsSmallRoundDisplayAtLargeText() {
         render(large = true); next(); next()
         compose.onNodeWithText("Stop in:").assertIsDisplayed()
-        compose.onNodeWithText("Stop").assertIsDisplayed()
-        compose.onNodeWithText("Unmute").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Stop").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Unmute").assertIsDisplayed()
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val text = compose.onNodeWithText("Sleep timer  3/5", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         for (corner in listOf(text.topLeft, text.topRight, text.bottomLeft, text.bottomRight)) {
@@ -185,6 +201,67 @@ class ControllerPagesTest {
                 (corner.y-root.center.y).toDouble()) <= root.width / 2)
         }
         screenshot("pages-sleep-large.png")
+    }
+    @Test fun swapIsExplicitAndMirrorsPhoneStateWithoutPlaybackCommands() {
+        render()
+        compose.onNodeWithContentDescription("Swap channels").performClick()
+        compose.onNodeWithContentDescription("Swap channels").assert(SemanticsMatcher.expectValue(
+            androidx.compose.ui.semantics.SemanticsProperties.StateDescription, "Swapped"))
+        compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithContentDescription("Swap channels").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf(true, false), swaps)
+            assertEquals(listOf(Command.SWAP_CHANNELS, Command.SWAP_CHANNELS), commands)
+        }
+        compose.onNodeWithText("200").assertIsDisplayed()
+        compose.onNodeWithText("30").assertIsDisplayed()
+    }
+    @Test fun progressTapCyclesElapsedRemainingAndBothPercentagesWithoutCommands() {
+        render(value = status.copy(positionSeconds = 25.0, durationSeconds = 100.0, source = "file", playing = false))
+        repeat(3) { next() }
+        compose.onNodeWithText("0:25").assertIsDisplayed()
+        compose.onNodeWithText("Elapsed").performClick()
+        compose.onNodeWithText("1:15").assertIsDisplayed()
+        compose.onNodeWithText("Remaining").performClick()
+        compose.onNodeWithText("25% played").assertIsDisplayed()
+        compose.onNodeWithText("75% left").assertIsDisplayed()
+        screenshot("pages-progress.png")
+        compose.onNodeWithText("25% played").performClick()
+        compose.onNodeWithText("Elapsed").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(commands.isEmpty()) }
+    }
+    @Test fun unknownLengthDoesNotInventAProgressPercentage() {
+        render(value = status.copy(durationSeconds = null, positionSeconds = 25.0))
+        repeat(3) { next() }
+        compose.onNodeWithText("Elapsed").performClick()
+        compose.onNodeWithText("Unknown length").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Unknown length").assertIsDisplayed()
+        compose.onNodeWithText("100% played").assertDoesNotExist()
+        compose.runOnIdle { assertTrue(commands.isEmpty()) }
+    }
+    @Test fun progressChoicePersistsWhenWatchPreferencesAreReopened() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        WatchPreferences(context).setProgressMode(ProgressMode.REMAINING)
+        assertEquals(ProgressMode.REMAINING, WatchPreferences(context).progressMode())
+        WatchPreferences(context).setProgressMode(ProgressMode.PERCENT)
+        assertEquals(ProgressMode.PERCENT, WatchPreferences(context).progressMode())
+        WatchPreferences(context).setProgressMode(ProgressMode.ELAPSED)
+    }
+    @Test fun largeProgressViewsRemainReadableOnSmallRoundDisplay() {
+        render(value = status.copy(positionSeconds = 7446.0, durationSeconds = 7446.0, source = "file", playing = false), large = true)
+        repeat(3) { next() }
+        compose.onNodeWithText("2:04:06").performClick()
+        compose.onNodeWithText("0:00").assertIsDisplayed().performClick()
+        val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+        compose.onNodeWithText("100% played", useUnmergedTree = true).performSemanticsAction(
+            androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+        compose.runOnIdle {
+            assertTrue(layouts.isNotEmpty())
+            assertTrue("Full progress value must remain readable at 1.3x fonts", layouts.none { it.hasVisualOverflow || it.isLineEllipsized(0) })
+        }
+        compose.onNodeWithText("0% left").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Stop").assertIsDisplayed()
+        screenshot("pages-progress-large.png")
     }
     private fun screenshot(name: String) {
         compose.mainClock.advanceTimeBy(1_000)

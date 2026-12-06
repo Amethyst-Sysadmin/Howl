@@ -18,6 +18,12 @@ import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.wear.compose.foundation.BasicSwipeToDismissBox
 import androidx.wear.compose.foundation.GestureInclusion
@@ -36,7 +42,8 @@ typealias PageAction = (Command, String, String, Boolean?, Int, Int, Int) -> Uni
 fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> Unit,
                     mute: () -> Unit, playback: () -> Unit, stop: () -> Unit,
                     pageChanged: (Int) -> Unit, catalog: (String, Int) -> Unit, action: PageAction,
-                    option: (Command, Int, DisplayMode?) -> Unit = { _, _, _ -> }, exit: () -> Unit = {}) {
+                    option: (Command, Int, DisplayMode?) -> Unit = { _, _, _ -> }, exit: () -> Unit = {},
+                    progressModeChanged: () -> Unit = {}) {
     val pager = rememberPagerState(initialPage = 5000, pageCount = { 10001 })
     val currentPage = pager.currentPage % 5
     val dismiss = rememberSwipeToDismissBoxState()
@@ -146,7 +153,7 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                         PageButton("Cancel timer", canAct) { send(Command.SLEEP_TIMER, minutes = 0) }
                     }
                     3 -> {
-                        Text("Position ${time(status?.positionSeconds ?: 0.0)}", fontSize = 12.sp)
+                        ProgressReadout(safeState, progressModeChanged)
                         PageButton(if (status?.playing == true) "Pause" else "Play", canAct && status?.ready == true, playback)
                         Row {
                             IconButton(onClick = { send(Command.SEEK, direction = -1) }, enabled = canAct && status?.seekable == true,
@@ -183,10 +190,33 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Button(onClick = mute, enabled = state.reachable &&
                 (!state.fresh || status?.muted != true || !state.pending), contentPadding = PaddingValues(4.dp),
-                modifier = Modifier.width(74.dp).height(48.dp)) {
+                colors = ButtonDefaults.buttonColors(containerColor =
+                    if (state.fresh && status?.muted == true) Color(0xFF17574F) else Color(0xFF39334D), contentColor = Color.White),
+                modifier = Modifier.size(48.dp).semantics {
+                    contentDescription = if (state.fresh && status?.muted == true) "Unmute" else "Mute"
+                    stateDescription = if (!state.fresh) "Unconfirmed" else if (status?.muted == true) "Muted" else "Sound on"
+                }) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(if (state.fresh && status?.muted == true) "Unmute" else "Mute", fontSize = 12.sp,
-                        lineHeight = 14.sp, modifier = Modifier.offset(x = 3.dp))
+                    FooterIcon(if (state.fresh && status?.muted == true) "muted" else "sound")
+                }
+            }
+            Button(onClick = { send(Command.SWAP_CHANNELS, value = status?.swapped != true) },
+                enabled = canAct && Features.SWAP in status?.capabilities.orEmpty() && status?.swapped != null,
+                contentPadding = PaddingValues(4.dp),
+                colors = ButtonDefaults.buttonColors(containerColor =
+                    if (state.fresh && status?.swapped == true) Color(0xFF17574F) else Color(0xFF39334D), contentColor = Color.White),
+                modifier = Modifier.size(48.dp).semantics {
+                    contentDescription = "Swap channels"
+                    stateDescription = when {
+                        !state.fresh -> "Unconfirmed"
+                        status?.swapped == null -> "Update phone app"
+                        status?.swapped == true -> "Swapped"
+                        else -> "Normal"
+                    }
+                }) {
+                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    Icon(painterResource(R.drawable.ic_swap), contentDescription = null,
+                        modifier = Modifier.size(24.dp).testTag("footer-swap-icon"))
                 }
             }
             Button(onClick = if (currentPage == 0) playback else stop,
@@ -195,14 +225,94 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                 colors = ButtonDefaults.buttonColors(containerColor =
                     if (currentPage == 0 && state.fresh && status?.playing == false) Color(0xFF17574F) else Color(0xFF7E2633),
                     contentColor = Color.White),
-                modifier = Modifier.width(74.dp).height(48.dp)) {
+                modifier = Modifier.size(48.dp).semantics {
+                    contentDescription = if (currentPage == 0 && state.fresh && status?.playing == false) "Play" else "Stop"
+                }) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text(if (currentPage == 0 && state.fresh && status?.playing == false) "Play" else "Stop", fontSize = 12.sp,
-                        lineHeight = 14.sp, modifier = Modifier.offset(x = (-3).dp))
+                    FooterIcon(if (currentPage == 0 && state.fresh && status?.playing == false) "play" else "stop")
                 }
             }
         }
     }
+    }
+}
+
+@Composable private fun FooterIcon(kind: String) {
+    Canvas(Modifier.size(22.dp).testTag("footer-$kind-icon")) {
+        val white = Color.White
+        val stroke = 2.dp.toPx()
+        when (kind) {
+            "stop" -> drawRoundRect(white, Offset(size.width * .2f, size.height * .2f),
+                Size(size.width * .6f, size.height * .6f), androidx.compose.ui.geometry.CornerRadius(1.dp.toPx()))
+            "play" -> drawPath(Path().apply {
+                moveTo(size.width * .25f, size.height * .15f); lineTo(size.width * .85f, size.height * .5f)
+                lineTo(size.width * .25f, size.height * .85f); close()
+            }, white)
+            else -> {
+                drawPath(Path().apply {
+                    moveTo(size.width * .12f, size.height * .35f); lineTo(size.width * .35f, size.height * .35f)
+                    lineTo(size.width * .6f, size.height * .12f); lineTo(size.width * .6f, size.height * .88f)
+                    lineTo(size.width * .35f, size.height * .65f); lineTo(size.width * .12f, size.height * .65f); close()
+                }, white, style = Stroke(stroke))
+                if (kind == "muted") drawLine(white, Offset(size.width * .75f, size.height * .35f),
+                    Offset(size.width * .95f, size.height * .65f), stroke, StrokeCap.Round)
+                else drawArc(white, -65f, 130f, false, Offset(size.width * .5f, size.height * .2f),
+                    Size(size.width * .45f, size.height * .6f), style = Stroke(stroke))
+            }
+        }
+    }
+}
+
+@Composable private fun ProgressReadout(state: WatchUiState, cycle: () -> Unit) {
+    val status = state.status
+    val p = state.progress ?: PlaybackProgressEstimator { 0L }.run { sample(status); current(state.fresh) }
+    val mode = state.progressMode
+    val value = when (mode) {
+        ProgressMode.ELAPSED -> p.elapsed?.let { time(it.toDouble()) } ?: "—"
+        ProgressMode.REMAINING -> p.remaining?.let { time(it.toDouble()) } ?: "—"
+        ProgressMode.PERCENT -> p.playedPercent?.let { "$it% played" } ?: "—"
+    }
+    val caption = when (mode) {
+        ProgressMode.ELAPSED -> "Elapsed"
+        ProgressMode.REMAINING -> if (p.remaining == null) "Unknown length" else "Remaining"
+        ProgressMode.PERCENT -> p.playedPercent?.let { "${100 - it}% left" } ?: "Unknown length"
+    }
+    Button(onClick = cycle, contentPadding = PaddingValues(4.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
+            contentDescription = "$caption: $value${if (p.estimated) ", estimated" else ""}. Tap to change progress view"
+        }) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            ProgressIcon(mode)
+            Column {
+                Text((if (p.estimated && mode != ProgressMode.PERCENT) "~" else "") + value, fontSize = 14.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(caption, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable private fun ProgressIcon(mode: ProgressMode) {
+    val tint = MaterialTheme.colorScheme.onPrimary
+    Canvas(Modifier.size(20.dp)) {
+        val stroke = Stroke(1.5.dp.toPx())
+        if (mode == ProgressMode.REMAINING) {
+            drawPath(Path().apply {
+                moveTo(size.width * .2f, size.height * .1f); lineTo(size.width * .8f, size.height * .1f)
+                lineTo(size.width * .8f, size.height * .25f); lineTo(size.width * .6f, size.height * .5f)
+                lineTo(size.width * .8f, size.height * .75f); lineTo(size.width * .8f, size.height * .9f)
+                lineTo(size.width * .2f, size.height * .9f); lineTo(size.width * .2f, size.height * .75f)
+                lineTo(size.width * .4f, size.height * .5f); lineTo(size.width * .2f, size.height * .25f); close()
+            }, tint, style = stroke)
+        } else if (mode == ProgressMode.ELAPSED) {
+            drawCircle(tint, radius = size.width * .36f, center = Offset(size.width * .5f, size.height * .58f), style = stroke)
+            drawLine(tint, Offset(size.width * .35f, size.height * .04f), Offset(size.width * .65f, size.height * .04f), stroke.width)
+            drawLine(tint, Offset(size.width * .5f, size.height * .58f), Offset(size.width * .5f, size.height * .3f), stroke.width)
+        } else {
+            drawLine(tint, Offset(size.width * .2f, size.height * .8f), Offset(size.width * .8f, size.height * .2f), stroke.width)
+            drawCircle(tint, size.width * .12f, Offset(size.width * .25f, size.height * .25f), style = stroke)
+            drawCircle(tint, size.width * .12f, Offset(size.width * .75f, size.height * .75f), style = stroke)
+        }
     }
 }
 
@@ -262,5 +372,6 @@ private fun sourceLabel(status: ControlStatus?, source: String) =
 
 private fun time(seconds: Double): String {
     val whole = seconds.coerceAtLeast(0.0).toLong()
-    return "${whole / 60}:${(whole % 60).toString().padStart(2, '0')}"
+    return if (whole >= 3600) "${whole / 3600}:${(whole / 60 % 60).toString().padStart(2, '0')}:${(whole % 60).toString().padStart(2, '0')}"
+        else "${whole / 60}:${(whole % 60).toString().padStart(2, '0')}"
 }

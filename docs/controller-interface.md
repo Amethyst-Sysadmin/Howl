@@ -4,7 +4,7 @@
 
 The existing `/control/v1` paths, JSON version and four base capabilities stay compatible.
 New hosts may implement `ExtendedControlHost` and advertise `activities`, `sleep_timer`,
-`recent_files`, `seek`, `generator`, `activity_probability`, and/or `display_mode`. Clients must not send an extension command unless
+`recent_files`, `seek`, `generator`, `activity_probability`, `display_mode`, and/or `swap_channels`. Clients must not send an extension command unless
 the corresponding capability is advertised. Older watches ignore added response fields; newer
 watches retain the original power controls with older hosts and explain unsupported pages.
 This remains a fixed-function interface, not a dashboard description or arbitrary preference API.
@@ -26,6 +26,7 @@ Additional request fields are `target` (source/catalogue kind), `item` (opaque h
 | `GENERATOR_SPEED` | `channel`: 0/1; `direction`: -1/+1. Moves that channel 0.1 repetitions/sec within host limits. Power linking does not apply. |
 | `ACTIVITY_PROBABILITY` | Optional `activity_probability` capability; integer `percent`: 0..100, mapped to the phone's 0.00..1.00 preference. Explicitly sets and saves the value without starting, switching or restarting playback. |
 | `DISPLAY_MODE` | Optional `display_mode` capability; `displayMode`: `DISCREET`, `TEMPORARY` or `ALWAYS`. Sets the phone-owned watch-name policy. Requires a fresh single-use grant. Temporary disclosure requires an active watch page. |
+| `SWAP_CHANNELS` | Optional `swap_channels` capability and `ChannelSwapHost`; explicit boolean `value`. Sets the existing phone signal-swap state. Requires a fresh single-use grant. Never treat a duplicate as a second toggle. |
 
 Status adds `source` (`activity`, `generator`, `file`, or `other`), optional `durationSeconds`,
 `seekable`, opaque `activityId`, optional `generator` (A/B speeds, automatic flag, speed bounds),
@@ -63,6 +64,20 @@ disconnect or phone-process death returns temporary disclosure to DISCREET. ALWA
 but labels are sent only for an active page. The phone can set the same policy; showing its
 settings row is conditional on paired-watch control being enabled. Retired name switches do not
 migrate into permanent disclosure. Paths/document URIs never appear in watch messages.
+
+## Swap and progress (watch version 4)
+
+Status may add nullable `swapped` and `playbackRate`. Advertise `swap_channels` only when the
+host implements explicit state assignment and reports its confirmed swap state. An absent
+capability/state disables this action on the watch; no local Swap setting is replayed on reopen.
+
+`playbackRate` is file-time seconds per elapsed second for a time-based playhead. Omit it for
+tick-based recording clocks or when no trustworthy rate is available. Position/duration/rate
+snapshots remain authoritative. Display-only clients may advance the position using their local
+monotonic clock until feedback becomes stale, clamp to valid bounds, and replace the anchor on
+every accepted snapshot. Unknown/nonpositive duration means remaining time/percentage unavailable.
+View changes, stale responses and unknown rates must not invent continuing playback. This adds
+no progress commands or polls; the existing visible-session status cadence/freshness is retained.
 
 This is a small fixed-function controller contract, not a dashboard or scripting format. Reuse the
 `controller-core` Android library and the watch source, implement `ControlHost`, and build the watch
