@@ -159,6 +159,8 @@ object Player {
         val playFrom = from ?: playhead.position
         if (playerState.activePulseSource?.readyToPlay != true) return
 
+        SleepTimer.beginPlayback()
+        if (!playerState.isPlaying) GentleStart.begin()
         _playerState.update { it.copy(isPlaying = true) }
         playhead.setSpeed(Prefs.playerPlaybackSpeed.value.toDouble())
         playhead.start(playFrom)

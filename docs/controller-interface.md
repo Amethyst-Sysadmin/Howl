@@ -163,3 +163,10 @@ and change when the loaded file instance changes; no document names or paths are
 Both host and engine validate bounds/token. Seek also requires finite positive duration and
 seekability. A slider previews locally and commits once on release; stale/file changes cancel
 the gesture. These commands never start playback, restore state or retry after reconnect.
+
+## Sleep fade status
+
+SleepStatus adds optional fading=false for compatibility. The phone owns the final-ten-second
+smoothstep amplitude envelope and original deadline; no watch ticks, power commands or replay
+queue implement the fade. Expiry stops and invalidates old grants. Cancelling/replacing during
+fading also stops and invalidates grants before any gain can return. Power settings stay intact.

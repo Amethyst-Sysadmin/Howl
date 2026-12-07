@@ -25,5 +25,5 @@ class DeadlineTimer(private val clock: () -> Long, selected: Int = 30, deadline:
         return true
     }
     fun status() = SleepStatus(selectedMinutes,
-        deadlineMillis?.let { ((it - clock()).coerceAtLeast(0L) + 999L) / 1000L }, expired)
+        deadlineMillis?.let { ((it - clock()).coerceAtLeast(0L) + 999L) / 1000L }, expired, deadlineMillis != null && sleepFadeGain(deadlineMillis, clock()) < 1f)
 }

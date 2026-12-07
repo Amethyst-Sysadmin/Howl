@@ -196,13 +196,41 @@ class PhoneControllerTest {
         val a = MainOptions.state.value.channelAPower
         val b = MainOptions.state.value.channelBPower
         // No watch messages/status polling for the whole countdown.
-        Thread.sleep(61_000)
+        Thread.sleep(53_000)
+        var firstGain = 1f
+        main {
+            assertTrue(SleepTimer.status().fading)
+            firstGain = SleepTimer.outputGain()
+            assertTrue(firstGain > 0f && firstGain < 1f)
+        }
+        Thread.sleep(3_000)
+        main { assertTrue(SleepTimer.outputGain() < firstGain) }
+        Thread.sleep(6_000)
         main {
             assertFalse(Player.playerState.value.isPlaying)
             assertEquals(a, MainOptions.state.value.channelAPower)
             assertEquals(b, MainOptions.state.value.channelBPower)
             assertTrue(SleepTimer.status().expired)
             assertTrue(SleepTimer.epoch.get() > 0)
+            assertEquals(0f, SleepTimer.outputGain(), 0f)
+        }
+    }
+    @Test fun replacingAFadingTimerStopsBeforeOutputCanReturnToFullLevel() {
+        main {
+            HowlControlHost.sourcePlayback("generator", true)
+            SleepTimer.set(1)
+        }
+        Thread.sleep(53_000)
+        main {
+            assertTrue(SleepTimer.outputGain() < 1f)
+            SleepTimer.set(1)
+            assertFalse(Player.playerState.value.isPlaying)
+            assertEquals(0f, SleepTimer.outputGain(), 0f)
+            SleepTimer.set(0)
+            assertEquals(0f, SleepTimer.outputGain(), 0f)
+            Player.startPlayer()
+            assertTrue(Player.playerState.value.isPlaying)
+            assertEquals(1f, SleepTimer.outputGain(), 0f)
         }
     }
     @Test fun swapMatchesPhoneControlAndPreservesPowerAndPlaybackState() {

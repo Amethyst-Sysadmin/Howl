@@ -21,6 +21,7 @@ import kotlin.math.hypot
 class ControllerPagesTest {
     @get:Rule val compose = createComposeRule()
     private val commands = mutableListOf<Command>()
+    private val pageVisits = mutableListOf<Int>()
     private val swaps = mutableListOf<Boolean?>()
     private val status = ControlStatus(ChannelStatus(200, 200, 1), ChannelStatus(30, 80, 1),
         muted = true, playing = true, ready = true, source = "activity", seekable = true,
@@ -40,7 +41,7 @@ class ControllerPagesTest {
                         catalogs = mapOf("activities" to CatalogPage("activities", listOf(CatalogItem("opaque", "Activity 1"))),
                             "files" to CatalogPage("files", listOf(CatalogItem("file", "File 1")))), progressMode = progressMode.value),
                         { _, _ -> commands += Command.ADJUST }, {}, { commands += Command.MUTE },
-                        { commands += Command.PLAYBACK }, { commands += Command.PLAYBACK }, {}, { _, _ -> },
+                        { commands += Command.PLAYBACK }, { commands += Command.PLAYBACK }, { pageVisits += it }, { _, _ -> },
                         { command, _, _, newValue, _, _, _ ->
                             commands += command
                             if (command == Command.SWAP_CHANNELS) {
@@ -64,15 +65,16 @@ class ControllerPagesTest {
     }
     @Test fun allFivePagesBrowseWithoutMutationsAndKeepSafetyControls() {
         render()
-        for (page in listOf("Power", "Activity", "Sleep timer", "Player", "Generator")) {
-            compose.onNodeWithText("$page  ${listOf("Power", "Activity", "Sleep timer", "Player", "Generator").indexOf(page) + 1}/5").assertIsDisplayed()
+        for (page in listOf("Power", "Activity", "Player", "Generator", "Sleep timer")) {
+            compose.onNodeWithText("$page  ${listOf("Power", "Activity", "Player", "Generator", "Sleep timer").indexOf(page) + 1}/5").assertIsDisplayed()
             compose.onNodeWithContentDescription("Stop").assertIsDisplayed()
             compose.onNodeWithContentDescription("Unmute").assertIsDisplayed()
             compose.onNodeWithContentDescription("Swap channels").assertIsDisplayed().assertIsEnabled()
-            if (page != "Generator") next()
+            if (page != "Sleep timer") next()
         }
         compose.runOnIdle { assertTrue(commands.isEmpty()) }
-        screenshot("pages-generator.png")
+        compose.runOnIdle { assertEquals(listOf(0, 1, 3, 4, 2), pageVisits.filter { it >= 0 }.distinct()) }
+        screenshot("pages-sleep-last.png")
     }
     @Test fun activitySelectionAndRestartAreExplicit() {
         render(); next()
@@ -81,8 +83,16 @@ class ControllerPagesTest {
         compose.onNodeWithText("Restart activity").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf(Command.SELECT_ACTIVITY, Command.RESTART_ACTIVITY), commands) }
     }
+    @Test fun lastTimerPageShowsPhoneOwnedFadeState() {
+        render(value = status.copy(sleep = SleepStatus(remainingSeconds = 5, fading = true)))
+        repeat(4) { next() }
+        compose.onNodeWithText("Sleep timer  5/5").assertIsDisplayed()
+        compose.onNodeWithText("Fading 0:05").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Stop").assertIsDisplayed()
+        compose.runOnIdle { assertTrue(commands.isEmpty()) }
+    }
     @Test fun timerPresetDoesNotStartUntilExplicitlyRequested() {
-        render(); next(); next()
+        render(); repeat(4) { next() }
         compose.onNodeWithText("15 min").performScrollTo().performClick()
         compose.runOnIdle { assertTrue(commands.isEmpty()) }
         compose.onNodeWithText("Start timer").performScrollTo().performClick()
@@ -90,12 +100,12 @@ class ControllerPagesTest {
         screenshot("pages-sleep-timer.png")
     }
     @Test fun recentFileSelectionNeverSendsPlay() {
-        render(); repeat(3) { next() }
+        render(); repeat(2) { next() }
         compose.onNodeWithText("File 1").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf(Command.LOAD_FILE), commands) }
     }
     @Test fun generatorControlsUseExplicitCommandsAndPhoneToggleState() {
-        render(); repeat(4) { next() }
+        render(); repeat(3) { next() }
         compose.onNodeWithText("Play").assertIsDisplayed().performClick()
         compose.onNodeWithText("Auto change: On").performScrollTo().performClick()
         compose.onNodeWithContentDescription("Increase speed B").performScrollTo().performClick()
@@ -158,7 +168,7 @@ class ControllerPagesTest {
         }
         compose.waitForIdle()
         compose.runOnIdle { assertTrue("Middle swipe must not dismiss: $commands", commands.isEmpty()) }
-        compose.onNodeWithText("Generator  5/5").assertIsDisplayed()
+        compose.onNodeWithText("Sleep timer  5/5").assertIsDisplayed()
         next()
         compose.onNodeWithText("Power  1/5").assertIsDisplayed()
         compose.runOnIdle { assertTrue(commands.isEmpty()) }
@@ -191,12 +201,12 @@ class ControllerPagesTest {
         screenshot("pages-discreet.png")
     }
     @Test fun largerSleepHeadingFitsSmallRoundDisplayAtLargeText() {
-        render(large = true); next(); next()
+        render(large = true); repeat(4) { next() }
         compose.onNodeWithText("Stop in:").assertIsDisplayed()
         compose.onNodeWithContentDescription("Stop").assertIsDisplayed()
         compose.onNodeWithContentDescription("Unmute").assertIsDisplayed()
         val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        val text = compose.onNodeWithText("Sleep timer  3/5", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val text = compose.onNodeWithText("Sleep timer  5/5", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         for (corner in listOf(text.topLeft, text.topRight, text.bottomLeft, text.bottomRight)) {
             assertTrue("Larger sleep heading fits the round display", hypot((corner.x-root.center.x).toDouble(),
                 (corner.y-root.center.y).toDouble()) <= root.width / 2)
@@ -219,7 +229,7 @@ class ControllerPagesTest {
     }
     @Test fun progressTapCyclesElapsedRemainingAndBothPercentagesWithoutCommands() {
         render(value = status.copy(positionSeconds = 25.0, durationSeconds = 100.0, source = "file", playing = false))
-        repeat(3) { next() }
+        repeat(2) { next() }
         compose.onNodeWithText("0:25").assertIsDisplayed()
         compose.onNodeWithText("Elapsed").performClick()
         compose.onNodeWithText("1:15").assertIsDisplayed()
@@ -233,7 +243,7 @@ class ControllerPagesTest {
     }
     @Test fun unknownLengthDoesNotInventAProgressPercentage() {
         render(value = status.copy(durationSeconds = null, positionSeconds = 25.0))
-        repeat(3) { next() }
+        repeat(2) { next() }
         compose.onNodeWithText("Elapsed").performClick()
         compose.onNodeWithText("Unknown length").assertIsDisplayed().performClick()
         compose.onNodeWithText("Unknown length").assertIsDisplayed()
@@ -250,7 +260,7 @@ class ControllerPagesTest {
     }
     @Test fun largeProgressViewsRemainReadableOnSmallRoundDisplay() {
         render(value = status.copy(positionSeconds = 7446.0, durationSeconds = 7446.0, source = "file", playing = false), large = true)
-        repeat(3) { next() }
+        repeat(2) { next() }
         compose.onNodeWithText("2:04:06").performClick()
         compose.onNodeWithText("0:00").assertIsDisplayed().performClick()
         val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
@@ -270,7 +280,7 @@ class ControllerPagesTest {
             capabilities = status.capabilities + Features.TRANSPORT))
         compose.onNodeWithText("Auto increase: Off").performScrollTo().assertIsEnabled().performClick()
         compose.runOnIdle { assertEquals(listOf(Command.AUTO_INCREASE), commands.toList()); commands.clear() }
-        repeat(3) { next() }
+        repeat(2) { next() }
         compose.onNodeWithTag("playback-seek").assertIsEnabled()
         compose.onNodeWithContentDescription("Faster playback").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf(Command.PLAYBACK_SPEED), commands.toList()) }
@@ -281,7 +291,7 @@ class ControllerPagesTest {
         render(value = status.copy(source = "file", seekable = true, durationSeconds = 100.0,
             sourceToken = "fixture-token", playbackSpeedPercent = 100,
             capabilities = status.capabilities + Features.TRANSPORT))
-        repeat(3) { next() }
+        repeat(2) { next() }
         compose.onNodeWithTag("playback-seek").performTouchInput {
             down(Offset(width * .2f, height / 2f))
             moveTo(Offset(width * .65f, height / 2f))
@@ -293,7 +303,7 @@ class ControllerPagesTest {
     @Test fun oldPhoneDisablesNewTransportControls() {
         render()
         compose.onNodeWithText("Auto increase: Off").assertIsNotEnabled()
-        repeat(3) { next() }
+        repeat(2) { next() }
         compose.onNodeWithTag("playback-seek").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Faster playback").performScrollTo().assertIsNotEnabled()
     }

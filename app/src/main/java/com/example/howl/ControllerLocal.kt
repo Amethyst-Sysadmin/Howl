@@ -25,14 +25,28 @@ object SleepTimer {
             DeadlineTimer.restoredDeadline(store.getLong("deadline", 0L), store.getInt("boot", -2), boot()))
     }
     val epoch = AtomicLong()
+    private var gainCeiling = 1f
     @Synchronized fun status(): SleepStatus { expireIfDue(); return timer.status() }
     @Synchronized fun deadlineMillis(): Long? = timer.deadlineMillis
+    @Synchronized fun beginPlayback() { gainCeiling = 1f }
+    @Synchronized fun outputGain(): Float {
+        gainCeiling = minOf(gainCeiling, sleepFadeGain(timer.deadlineMillis, SystemClock.elapsedRealtime()))
+        return gainCeiling
+    }
     @Synchronized fun set(minutes: Int) {
+        require(minutes in 0..300)
+        // Removing an active fade must not restore full output unexpectedly.
+        if (timer.deadlineMillis != null && outputGain() < 1f) {
+            gainCeiling = 0f
+            epoch.incrementAndGet()
+            Player.stopPlayer()
+        }
         if (minutes == 0) timer.cancel() else timer.arm(minutes)
         save()
     }
     @Synchronized fun expireIfDue(): Boolean {
         if (!timer.expire()) return false
+        gainCeiling = 0f
         epoch.incrementAndGet()
         Player.stopPlayer()
         save()

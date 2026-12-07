@@ -1,4 +1,4 @@
-# Paired watch controller (version 5)
+# Paired watch controller (version 6)
 
 This contribution adds a generic **Control** Wear OS app and a phone adapter within Howl.
 It uses Wear OS Data Layer and Google Play services. Bluetooth can carry the connection;
@@ -14,7 +14,7 @@ Apple Watch is outside scope. Device names in verification records identify test
 
 ## Controls
 
-Swipe inside the display to move through Power, Activity, Sleep timer, Player and Generator.
+Swipe inside the display to move through Power, Activity, Player, Generator and Sleep timer.
 The sequence wraps in either direction. A rightward swipe from the extreme left edge exits;
 the crown provides another exit. Scroll vertically within a page. Browsing never selects a
 source or starts playback. The common bottom row has Mute, Swap and Stop/Play icons, each with
@@ -55,6 +55,19 @@ the phone button, shows confirmed state and never changes the numeric power sett
 The complete current catalogue loads automatically, including transparent extra chunks if the
 8192-byte envelope bound requires them. Catalogue revisions trigger refresh without affecting
 playback. Retry list appears on a fetch failure; there are no ordinary More or Refresh buttons.
+
+
+**Gentle start** is on by default under **Settings > Power** on the phone. Starting, resuming,
+or unmuting playback fades physical output in over **1 second when both selected powers are
+30 or below**, or **2 seconds when either is above 30**. Both channels share the same ramp;
+the selected A/B numbers stay displayed and unchanged. This applies to all phone playback
+modes and commands from the watch. Stop and Mute remain immediate. Repeated Play while already
+playing, page changes and watch reconnection do not restart the ramp.
+
+The choice is saved across app restarts. Changing it affects the next start/resume/unmute,
+without abruptly changing an active ramp. The sleep timer's ten-second fade-out is independent:
+Gentle start never extends its deadline or exceeds its fading output. Raw recordings keep the
+original pattern. Automatic power increase waits until the output ramp is complete.
 
 ## Shared Discreet setting
 
@@ -153,3 +166,16 @@ seeking and 0.25x–4x file-speed adjustment in 0.25x steps. An opaque per-loade
 commands if a different file was loaded before delivery. Unknown durations disable absolute
 seeking. Existing freshness, single-use authorization, duplicates and no-queue rules apply.
 The pulse chart remains phone-only. Folder playback is a separate proposal.
+
+## Version 6 sleep timer
+
+Sleep timer is the last watch page (5/5), wrapping to Power. Presentation order changes while
+the v1 privacy/catalogue page IDs remain stable. Only the active page exposes Discreet.
+The phone's shared toolbar now has the selected moon formed from fading bars, with the first
+two bars joined. Tap opens the labelled timer dialog; an active timer highlights the icon.
+The final ten seconds use a smooth elapsed-time output envelope ending at the original
+deadline. Apply attenuation after calibration/tweaks, preserve numeric powers/frequencies and
+leave raw recordings unaffected. Auto increase is suspended during fading. Stop/Mute remain
+immediate. Cancelling/replacing a fading timer stops before removing the envelope; resumption
+requires explicit Play. Fade state survives watch loss and is reconstructed from the persisted
+phone deadline after process restart; reboot clears the timer as before. Phone/watch say Fading.

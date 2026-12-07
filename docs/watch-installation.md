@@ -242,8 +242,8 @@ watch support. Return to step 2 and install the **phone** APK. Updating only the
 3. Check that the watch's displayed values follow changes made on the phone. Then try individual
    adjustments, the chain link, Mute, Swap and Stop as appropriate to your normal setup.
 4. Swipe sideways from **inside the page**, away from the left edge, for
-   **Power → Activity → Sleep timer → Player → Generator → Power**. Swipe the other way to go
-   backwards, including Power → Generator. A rightward swipe starting at the extreme left edge
+   **Power → Activity → Player → Generator → Sleep timer → Power**. Swipe the other way to go
+   backwards, including Power → Sleep timer. A rightward swipe starting at the extreme left edge
    exits Control; the crown also returns to the watch face.
    Within a page, **scroll vertically** for controls that do not fit. Mute, Swap and Stop/Play stay at the bottom as icons.
 5. Browsing pages changes nothing on the phone. On Activity or Generator, press that page's
@@ -284,12 +284,32 @@ disabled for older phone apps or unavailable/stale feedback. Changing the file o
 connection cancels a pending slider gesture; reconnecting never replays it. The chart button
 remains phone-only. Folder browsing, Shuffle and Loop belong to a separate future update.
 
+
+**Gentle start** is on by default under **Settings > Power** on the phone. Starting, resuming,
+or unmuting playback fades physical output in over **1 second when both selected powers are
+30 or below**, or **2 seconds when either is above 30**. Both channels share the same ramp;
+the selected A/B numbers stay displayed and unchanged. This applies to all phone playback
+modes and commands from the watch. Stop and Mute remain immediate. Repeated Play while already
+playing, page changes and watch reconnection do not restart the ramp.
+
+The choice is saved across app restarts. Changing it affects the next start/resume/unmute,
+without abruptly changing an active ramp. The sleep timer's ten-second fade-out is independent:
+Gentle start never extends its deadline or exceeds its fading output. Raw recordings keep the
+original pattern. Automatic power increase waits until the output ramp is complete.
+
 To use the **Sleep timer**, swipe to its page, choose 15/30/60 minutes or adjust by one minute,
 then scroll to **Start timer**. Merely selecting a duration does not start it. The countdown appears
 after phone confirmation. Use **Replace timer** for a running countdown or **Cancel timer** to remove
 it. Time continues through mute, pause, source changes and watch disconnection; the phone stops
-playback at expiry without resetting power. You can also tap **Sleep timer** in the phone's main
-playback area. A phone restart clears the timer; closing/reopening the app within the same boot
+playback at expiry without resetting power. Output gently fades during the final ten seconds;
+the selected duration includes this fade. Auto increase is suspended during fading. Replacing or
+cancelling an already-fading timer stops playback first, preventing a return to full output.
+Press Play explicitly when you want to resume at your configured levels.
+
+On the phone, tap the **fading-bar moon icon** at the right end of the shared Mute / Auto increase /
+Chart / Swap toolbar. It is available from every mode, highlights while running, and opens the
+same timer dialog; tapping the icon does not arm a timer. Its tooltip/accessibility name is
+Sleep timer. The separate large text-button row has been removed. A phone restart clears the timer; closing/reopening the app within the same boot
 retains the deadline. A timer never starts playback for you.
 
 For **Activity**, scroll normally through the full list; there is no More button. Above the list,

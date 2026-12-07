@@ -225,6 +225,7 @@ object Prefs {
     val playerShowSyncFineTune = register("player_show_sync_fine_tune", false, BooleanAdapter)
 
     // Power related
+    val powerGentleStart = register("power_gentle_start", true, BooleanAdapter)
     val powerLimitA = register("power_limit_a", 70, IntAdapter)
     val powerLimitB = register("power_limit_b", 70, IntAdapter)
     val powerStepA = register("power_step_a", 1, IntAdapter)

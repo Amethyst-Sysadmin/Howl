@@ -174,7 +174,9 @@ class PlayerService : Service() {
                         break
                     }
 
+                    val fadeGain = SleepTimer.outputGain()
                     val mainOptionsState = MainOptions.state.value
+                    val outputGain = fadeGain * GentleStart.outputGain(mainOptionsState.globalMute)
                     val playbackSpeed = Prefs.playerPlaybackSpeed.value.toDouble()
                     val timeAdjustment = Player.getTimeAdjustment()
                     val adjustedTime = (currentPosition + timeAdjustment * playbackSpeed).coerceAtLeast(0.0)
@@ -213,13 +215,14 @@ class PlayerService : Service() {
                             else -> continue // skip entirely
                         }
 
-                        output.receivePulse(pulseToSend, channelAPower, channelBPower)
+                        output.receivePulse(pulseToSend, channelAPower, channelBPower,
+                            outputGain = if (output == Player.recorder) 1f else outputGain)
                     }
 
                     Player.playhead.tick()
                     Player.setPlayerPosition(adjustedTime)
 
-                    MainOptions.autoIncreasePower(MAIN_LOOP_INTERVAL_SECS)
+                    if (outputGain >= 1f) MainOptions.autoIncreasePower(MAIN_LOOP_INTERVAL_SECS)
 
                     val now = System.nanoTime()
 

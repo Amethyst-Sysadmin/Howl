@@ -7,8 +7,8 @@ versioning, signing and distribution.
 
 ## User-facing features
 
-- Optional paired Wear OS controller with five pages: Power, Activity, Sleep timer, Player and
-  Generator. Interior swipes wrap in both directions; left-edge swipe dismisses. Mute, channel Swap and Stop/Play
+- Optional paired Wear OS controller with five pages: Power, Activity, Player, Generator and
+  Sleep timer. Interior swipes wrap in both directions; left-edge swipe dismisses. Mute, channel Swap and Stop/Play
   stay reachable, including small round layouts and larger fonts. The launcher label is Control.
 - Independent A/B power steps and offset-preserving Link using existing limits. Save Link per
   paired phone. Play/Pause, Stop/Mute and feedback reflect the phone; browsing never starts or
@@ -32,6 +32,18 @@ versioning, signing and distribution.
 - Phone-owned 1–300 minute sleep timer with presets, Start/Replace/Cancel and remaining time on
   phone/watch. Expiry stops without changing power, including pause/mute/watch loss; invalidate
   older grants. Retain deadlines across process restart, clear on reboot, never auto-start.
+- The final ten seconds gently fade physical output using an elapsed-time smoothstep envelope
+  after calibration/tweaks, without changing configured powers/frequencies or raw recordings.
+  Auto increase is suspended while fading. Cancelling/replacing during fade stops first, keeps
+  attenuation until explicit Play and invalidates old grants. The shared phone toolbar uses
+  the selected, slightly enlarged fading-bar crescent icon, with tooltip, accessible state and active highlight;
+  no separate text-button row. The watch timer is last (5/5) and shows the fading phase.
+- Default-on Gentle start in phone Settings > Power, saved with existing preferences. Every
+  explicit start/resume and unmute shares a smooth output ramp: 1 second for both powers <=30,
+  otherwise 2 seconds. Apply after calibration without changing selected powers or raw recordings.
+  Capture the preference/threshold per transition; defer changes to the next transition. Repeated
+  Play, navigation and reconnection do not rearm. Stop/Mute are immediate and sleep fade remains
+  an independent cap/deadline. Auto increase waits for the envelope to finish.
 - Recent files: up to 20 persistent references/aliases, phone open/forget/clear controls, watch
   selection loaded stopped, position, Play/Pause and supported +/- ten-second seeking. Successful
   file loads stop before switching; failed loads preserve the previous source. Retain/release
@@ -80,9 +92,9 @@ versioning, signing and distribution.
 
 ## Verification and limits
 
-Recorded on the clean source: 84 JVM tests pass; phone/watch debug APKs build independently.
-The corresponding development validation has 126 JVM tests, 28 distinct watch UI checks (including large-font/round-screen
-visibility and progress layout), eleven phone-adapter tests including an actual minute
+Recorded on the clean source: 96 JVM tests pass; phone/watch debug APKs build independently.
+The corresponding development validation has 138 JVM tests, 29 distinct watch UI checks (including large-font/round-screen
+visibility and progress layout), fourteen phone-adapter tests and three phone UI tests including an actual minute
 countdown, phone swap semantics and playback-clock reporting, and ten Windows PowerShell 5.1 installer
 checks (nine fake-ADB scenarios plus default-manifest lookup from another working folder). Emulator tests configure
 no output devices. Lint has no errors; existing phone warnings are recorded separately. The
@@ -104,14 +116,19 @@ validation retains its separate identity and custom activities; neither is part 
 ```text
 .gitignore
 app/build.gradle.kts
+app/src/androidTest/java/com/example/howl/GentleStartTest.kt
+app/src/androidTest/java/com/example/howl/GentleStartUiTest.kt
 app/src/androidTest/java/com/example/howl/PhoneControllerTest.kt
+app/src/androidTest/java/com/example/howl/PhoneTimerUiTest.kt
 app/src/main/AndroidManifest.xml
 app/src/main/java/com/example/howl/ActivityHost.kt
 app/src/main/java/com/example/howl/ControllerLocal.kt
 app/src/main/java/com/example/howl/ControllerPhoneUi.kt
+app/src/main/java/com/example/howl/GentleStart.kt
 app/src/main/java/com/example/howl/HowlActivity.kt
 app/src/main/java/com/example/howl/HowlApp.kt
 app/src/main/java/com/example/howl/MainOptions.kt
+app/src/main/java/com/example/howl/OutputBase.kt
 app/src/main/java/com/example/howl/Player.kt
 app/src/main/java/com/example/howl/PlayerService.kt
 app/src/main/java/com/example/howl/Playhead.kt
@@ -121,10 +138,12 @@ app/src/main/java/com/example/howl/Settings.kt
 app/src/main/java/com/example/howl/WatchControl.kt
 app/src/main/java/com/example/howl/WatchDisplay.kt
 app/src/main/java/com/example/howl/WatchPlaybackPolicy.kt
+app/src/main/res/drawable/sleep_fade.xml
 app/src/main/res/values/wear.xml
 app/src/main/res/xml/backup_rules.xml
 app/src/main/res/xml/data_extraction_rules.xml
 app/src/test/java/com/example/howl/MainOptionsWatchTest.kt
+app/src/test/java/com/example/howl/OutputFadeTest.kt
 app/src/test/java/com/example/howl/RecentFileBookTest.kt
 app/src/test/java/com/example/howl/WatchPlaybackPolicyTest.kt
 build.gradle.kts
@@ -137,6 +156,8 @@ controller-core/src/main/java/dev/control/contract/DeadlineTimer.kt
 controller-core/src/main/java/dev/control/contract/DisplayPolicy.kt
 controller-core/src/main/java/dev/control/contract/PlaybackProgress.kt
 controller-core/src/main/java/dev/control/contract/Protocol.kt
+controller-core/src/main/java/dev/control/contract/SleepFade.kt
+controller-core/src/main/java/dev/control/contract/StartFade.kt
 controller-core/src/test/java/dev/control/contract/ChannelSwapTest.kt
 controller-core/src/test/java/dev/control/contract/ControlEngineTest.kt
 controller-core/src/test/java/dev/control/contract/ControllerClientTest.kt
@@ -144,6 +165,8 @@ controller-core/src/test/java/dev/control/contract/DeadlineTimerTest.kt
 controller-core/src/test/java/dev/control/contract/ExtendedControlTest.kt
 controller-core/src/test/java/dev/control/contract/PlaybackControlsTest.kt
 controller-core/src/test/java/dev/control/contract/PlaybackProgressTest.kt
+controller-core/src/test/java/dev/control/contract/SleepFadeTest.kt
+controller-core/src/test/java/dev/control/contract/StartFadeTest.kt
 controller-core/src/test/java/dev/control/contract/WatchOptionsTest.kt
 docs/controller-interface.md
 docs/images/watch-pages.svg

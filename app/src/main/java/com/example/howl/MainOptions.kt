@@ -176,6 +176,7 @@ object MainOptions {
     }
 
     fun setGlobalMute(muted: Boolean) {
+        if (!muted && state.value.globalMute && Player.playerState.value.isPlaying) GentleStart.begin()
         _state.update { it.copy(globalMute = muted)}
     }
 
@@ -271,7 +272,6 @@ fun MainOptionsPanel(
             )
         }
 
-        Box(Modifier.padding(horizontal = 16.dp)) { SleepTimerButton() }
         // Wrap the remaining controls in a Column to restore standard 16.dp padding
         Column(
             modifier = Modifier.padding(horizontal = 16.dp)
@@ -295,7 +295,7 @@ fun MainOptionsPanel(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
-                    modifier = Modifier.height(toolbarButtonHeight),
+                    modifier = Modifier.weight(1f).height(toolbarButtonHeight),
                     contentPadding = PaddingValues(2.dp),
                     onClick = {
                         viewModel.setAutoIncreasePower(!autoIncreasePower)
@@ -308,7 +308,7 @@ fun MainOptionsPanel(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
-                    modifier = Modifier.height(toolbarButtonHeight),
+                    modifier = Modifier.weight(1f).height(toolbarButtonHeight),
                     contentPadding = PaddingValues(2.dp),
                     onClick = {
                         viewModel.cyclePulseChart()
@@ -321,7 +321,7 @@ fun MainOptionsPanel(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
-                    modifier = Modifier.height(toolbarButtonHeight),
+                    modifier = Modifier.weight(1f).height(toolbarButtonHeight),
                     contentPadding = PaddingValues(2.dp),
                     onClick = {
                         viewModel.setSwapChannels(!swapChannels)
@@ -332,6 +332,8 @@ fun MainOptionsPanel(
                 ) {
                     Icon(painter = painterResource(R.drawable.swap), contentDescription = "Swap channels")
                 }
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(Modifier.weight(1f)) { SleepTimerButton(Modifier.fillMaxWidth()) }
             }
 
             if (pulseChartMode != PulseChartMode.Off) {

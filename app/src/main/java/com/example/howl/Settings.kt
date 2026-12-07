@@ -84,6 +84,7 @@ fun PowerSettingsPanel(
     viewModel: SettingsViewModel,
     modifier: Modifier = Modifier
 ) {
+    val gentleStart by Prefs.powerGentleStart.collectAsStateWithLifecycle()
     val powerLimitA by Prefs.powerLimitA.collectAsStateWithLifecycle()
     val powerLimitB by Prefs.powerLimitB.collectAsStateWithLifecycle()
     val powerStepA by Prefs.powerStepA.collectAsStateWithLifecycle()
@@ -92,6 +93,18 @@ fun PowerSettingsPanel(
     val powerAutoIncrementDelayB by Prefs.powerAutoIncrementDelayB.collectAsStateWithLifecycle()
 
     Column(modifier = modifier) {
+        SwitchWithLabel(
+            label = "Gentle start",
+            checked = gentleStart,
+            onCheckedChange = {
+                Prefs.powerGentleStart.value = it
+                Prefs.powerGentleStart.save()
+            }
+        )
+        Text("Fade in when starting, resuming, or unmuting playback. Takes 1 second up to power 30, " +
+             "or 2 seconds if either channel is higher. Changes apply to the next start or unmute; " +
+             "the sleep timer fade-out is independent.", style = MaterialTheme.typography.bodySmall,
+             modifier = Modifier.padding(bottom = 12.dp))
         SliderWithLabel(
             label = "Power limit A",
             value = powerLimitA.toFloat(),

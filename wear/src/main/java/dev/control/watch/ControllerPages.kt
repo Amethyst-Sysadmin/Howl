@@ -45,7 +45,10 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                     option: (Command, Int, DisplayMode?) -> Unit = { _, _, _ -> }, exit: () -> Unit = {},
                     progressModeChanged: () -> Unit = {}, seekPosition: (String, Int) -> Unit = { _, _ -> }) {
     val pager = rememberPagerState(initialPage = 5000, pageCount = { 10001 })
-    val currentPage = pager.currentPage % 5
+    // Reorder presentation without changing the v1 page IDs used for name/privacy leases.
+    val pageOrder = listOf(0, 1, 3, 4, 2)
+    val pageIndex = pager.currentPage % 5
+    val currentPage = pageOrder[pageIndex]
     val dismiss = rememberSwipeToDismissBoxState()
     val edgeGestures = remember { object : GestureInclusion {
         override fun ignoreGestureStart(offset: Offset, layoutCoordinates: LayoutCoordinates) =
@@ -56,7 +59,7 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
     LaunchedEffect(state.entry) { pager.scrollToPage(5000) }
     LaunchedEffect(pager.currentPage, pager.isScrollInProgress, state.entry) {
         if (!pager.isScrollInProgress && (pager.currentPage < 50 || pager.currentPage > 9950))
-            pager.scrollToPage(5000 + currentPage)
+            pager.scrollToPage(5000 + pageIndex)
         pageChanged(if (pager.isScrollInProgress) -1 else currentPage)
     }
     val canAct = state.fresh && !state.pending
@@ -83,7 +86,7 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
             !ordinary -> state.message
             currentPage == 0 && status?.autoIncrease == true -> "Auto increase on"
             currentPage == 0 && status?.appName != null -> "${status.appName}  1/5"
-            else -> "${labels[currentPage]}  ${currentPage + 1}/5"
+            else -> "${labels[currentPage]}  ${pageIndex + 1}/5"
         }
         Text(buildAnnotatedString {
             val parts = heading.split("  ", limit = 2)
@@ -91,16 +94,16 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
             if (parts.size == 2) withStyle(SpanStyle(fontSize = 8.sp)) { append("  ${parts[1]}") }
         }, fontSize = 12.sp, lineHeight = 14.sp, maxLines = 1,
             overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 112.dp).semantics {
-                contentDescription = "${labels[currentPage]}, page ${currentPage + 1} of 5. ${state.message}" +
+                contentDescription = "${labels[currentPage]}, page ${pageIndex + 1} of 5. ${state.message}" +
                     if (status?.autoIncrease == true) ". Auto increase on" else ""
             },
             color = if (state.fresh) Color(0xFF7DE4D4) else Color(0xFFFFC476))
         HorizontalPager(state = pager, gestureInclusion = edgeGestures,
             modifier = Modifier.fillMaxWidth().weight(1f).semantics {
                 collectionInfo = CollectionInfo(1, 5)
-                stateDescription = "Page ${currentPage + 1} of 5"
+                stateDescription = "Page ${pageIndex + 1} of 5"
             }) { virtualPage ->
-            val page = virtualPage % 5
+            val page = pageOrder[virtualPage % 5]
             if (page == 0) ControlScreen(safeState, adjust, link, mute, playback, embedded = true, autoIncrease = { send(Command.AUTO_INCREASE, value = status?.autoIncrease != true) })
             else PageBody(page) {
                 val feature = listOf("", Features.ACTIVITIES, Features.TIMER, Features.FILES, Features.GENERATOR)[page]
@@ -131,13 +134,13 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                             }
                         }
                         CatalogButtons("activities", safeState, canAct, catalog) { send(Command.SELECT_ACTIVITY, item = it) }
-                        DiscreetControl(status, canAct, option)
+                        if (page == currentPage) DiscreetControl(status, canAct, option)
                     }
                     2 -> {
                         val sleep = status?.sleep
                         var minutes by remember { mutableIntStateOf(sleep?.selectedMinutes ?: 30) }
                         LaunchedEffect(sleep?.selectedMinutes) { sleep?.let { minutes = it.selectedMinutes } }
-                        Text(sleep?.remainingSeconds?.let { "Stops in ${time(it.toDouble())}" }
+                        Text(sleep?.remainingSeconds?.let { "${if (sleep.fading) "Fading" else "Stops in"} ${time(it.toDouble())}" }
                             ?: if (sleep?.expired == true) "Timer finished" else "Stop in:", fontSize = 12.sp)
                         Text(if (sleep?.remainingSeconds != null) "New: $minutes minutes" else "$minutes minutes", fontSize = 14.sp)
                         Row {
@@ -175,7 +178,7 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                         }
                         Text("Recent files", fontSize = 12.sp)
                         CatalogButtons("files", safeState, canAct, catalog) { send(Command.LOAD_FILE, item = it) }
-                        DiscreetControl(status, canAct, option)
+                        if (page == currentPage) DiscreetControl(status, canAct, option)
                     }
                     4 -> {
                         PageButton(sourceLabel(status, "generator"), canAct) {

@@ -127,7 +127,7 @@ data class GeneratorStatus(val speedA: Double, val speedB: Double, val automatic
 
 @Serializable
 data class SleepStatus(val selectedMinutes: Int = 30, val remainingSeconds: Long? = null,
-                       val expired: Boolean = false)
+                       val expired: Boolean = false, val fading: Boolean = false)
 
 @Serializable
 data class CatalogItem(val id: String, val alias: String, val name: String? = null,
