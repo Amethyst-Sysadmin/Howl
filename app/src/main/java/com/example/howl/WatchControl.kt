@@ -23,7 +23,31 @@ object WatchControl {
     )
 }
 
-object HowlControlHost : ExtendedControlHost, WatchOptionsHost, ChannelSwapHost {
+object HowlControlHost : ExtendedControlHost, WatchOptionsHost, ChannelSwapHost, PlaybackControlsHost {
+    private var tokenSource: PulseSource? = null
+    private var fileToken: String? = null
+    private fun currentFileToken(): String? {
+        val source = Player.playerState.value.activePulseSource
+        if (source !== tokenSource) {
+            tokenSource = source
+            fileToken = if (source is HWLPulseSource || source is FunscriptPulseSource) UUID.randomUUID().toString() else null
+        }
+        return fileToken
+    }
+    override fun autoIncrease(value: Boolean) = MainOptions.setAutoIncreasePower(value)
+    override fun seekPosition(sourceToken: String, permille: Int) {
+        require(sourceToken == currentFileToken() && permille in 0..1000)
+        val source = requireNotNull(Player.playerState.value.activePulseSource)
+        val duration = requireNotNull(source.duration)
+        require(source.seekable && duration.isFinite() && duration > 0)
+        Player.seek(duration * permille / 1000.0)
+    }
+    override fun playbackSpeed(sourceToken: String, percent: Int) {
+        require(sourceToken == currentFileToken() && percent in 25..400 && percent % 25 == 0)
+        Prefs.playerPlaybackSpeed.value = percent / 100f
+        Player.seek()
+        Prefs.playerPlaybackSpeed.save()
+    }
     private val handler = RequestHandler()
     override val authorizationEpoch: Long get() = SleepTimer.epoch.get() + WatchDisplay.epoch
     override fun watchView(view: String, page: Int) = WatchDisplay.view(view, page)
@@ -56,7 +80,7 @@ object HowlControlHost : ExtendedControlHost, WatchOptionsHost, ChannelSwapHost 
                 ActivityHost.currentActivity.value.type.displayName else null,
             capabilities = listOf("adjust", "linked", "mute", "playback", Features.ACTIVITIES,
                 Features.TIMER, Features.FILES, Features.SEEK, Features.GENERATOR,
-                Features.DISPLAY, Features.ACTIVITY_PROBABILITY, Features.SWAP),
+                Features.DISPLAY, Features.ACTIVITY_PROBABILITY, Features.SWAP, Features.TRANSPORT),
             source = when (source) { ActivityHost -> "activity"; Generator -> "generator"
                 is HWLPulseSource, is FunscriptPulseSource -> "file"; else -> "other" },
             durationSeconds = source?.duration,
@@ -69,6 +93,8 @@ object HowlControlHost : ExtendedControlHost, WatchOptionsHost, ChannelSwapHost 
             activityProbability = kotlin.math.round(Prefs.activityChangeProbability.value * 100).toInt().coerceIn(0, 100),
             catalogRevision = RecentFiles.changes.value.toLong() * 1_000_000L + WatchDisplay.epoch,
             swapped = options.swap_channels,
+            sourceToken = currentFileToken(),
+            playbackSpeedPercent = if (currentFileToken() != null) (Prefs.playerPlaybackSpeed.value * 100).toInt() else null,
             playbackRate = Player.playhead.speed.takeIf { it.isFinite() && it >= 0 && Player.playhead.mode == Playhead.Mode.TIME_ACCURATE },
         )
     }

@@ -86,13 +86,13 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
 
     fun action(command: Command, target: String = "", item: String = "", value: Boolean? = null,
                channel: Int = 0, direction: Int = 0, minutes: Int = 0,
-               percent: Int = 0, displayMode: DisplayMode? = null): ControlRequest? {
+               percent: Int = 0, displayMode: DisplayMode? = null, positionPermille: Int = 0): ControlRequest? {
         val feature = if (command == Command.SOURCE_PLAYBACK) {
             if (target == "activity") Features.ACTIVITIES else Features.GENERATOR
         } else Features.required(command)
         if (feature == null || feature !in status?.capabilities.orEmpty()) return null
         val result = mutate(command, channel, direction, value) ?: return null
-        val expanded = result.copy(target = target, item = item, minutes = minutes,
+        val expanded = result.copy(target = target, item = item, minutes = minutes, positionPermille = positionPermille,
             percent = percent, displayMode = displayMode)
         sent[result.id] = expanded to clock()
         return expanded

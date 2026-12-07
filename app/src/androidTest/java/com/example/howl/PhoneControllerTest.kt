@@ -40,6 +40,33 @@ class PhoneControllerTest {
     }
     @After fun cleanup() { main { SleepTimer.set(0); Player.stopPlayer(); RecentFiles.clear(); WatchControl.phoneVisible = false } }
 
+    @Test fun absoluteSeekAndSpeedUsePhoneBehaviorAndRejectReplacementFile() {
+        val file = File(context.cacheDir, "transport-fixture.funscript")
+        file.writeText("""{"version":"1.0","actions":[{"at":0,"pos":0},{"at":10000,"pos":100}]}""")
+        try { main {
+            assertTrue(Player.loadFile(Uri.fromFile(file), context))
+            val token = requireNotNull(HowlControlHost.status().sourceToken)
+            HowlControlHost.seekPosition(token, 500)
+            assertEquals(5.0, Player.getCurrentPosition(), 0.01)
+            HowlControlHost.playbackSpeed(token, 125)
+            assertEquals(1.25f, Prefs.playerPlaybackSpeed.value, 0.001f)
+            assertEquals(1.25, Player.playhead.speed, 0.001)
+            assertFalse(Player.playerState.value.isPlaying)
+            assertTrue(Player.loadFile(Uri.fromFile(file), context))
+            assertNotEquals(token, HowlControlHost.status().sourceToken)
+            try { HowlControlHost.seekPosition(token, 800); fail("Old file token accepted") }
+            catch (_: IllegalArgumentException) { }
+            MainOptions.setChannelPower(0, 10)
+            HowlControlHost.autoIncrease(true)
+            assertTrue(MainOptions.state.value.autoIncreasePower)
+            assertEquals(10, MainOptions.state.value.channelAPower)
+            HowlControlHost.autoIncrease(false)
+            Prefs.playerPlaybackSpeed.value = 1f
+            Player.seek()
+            Prefs.playerPlaybackSpeed.save()
+        } } finally { file.delete() }
+    }
+
     @Test fun selectingActivityDoesNotInterruptGeneratorUntilActivityPlay() {
         main {
             HowlControlHost.sourcePlayback("generator", true)

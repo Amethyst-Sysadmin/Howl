@@ -43,7 +43,7 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                     mute: () -> Unit, playback: () -> Unit, stop: () -> Unit,
                     pageChanged: (Int) -> Unit, catalog: (String, Int) -> Unit, action: PageAction,
                     option: (Command, Int, DisplayMode?) -> Unit = { _, _, _ -> }, exit: () -> Unit = {},
-                    progressModeChanged: () -> Unit = {}) {
+                    progressModeChanged: () -> Unit = {}, seekPosition: (String, Int) -> Unit = { _, _ -> }) {
     val pager = rememberPagerState(initialPage = 5000, pageCount = { 10001 })
     val currentPage = pager.currentPage % 5
     val dismiss = rememberSwipeToDismissBoxState()
@@ -101,7 +101,7 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                 stateDescription = "Page ${currentPage + 1} of 5"
             }) { virtualPage ->
             val page = virtualPage % 5
-            if (page == 0) ControlScreen(safeState, adjust, link, mute, playback, embedded = true)
+            if (page == 0) ControlScreen(safeState, adjust, link, mute, playback, embedded = true, autoIncrease = { send(Command.AUTO_INCREASE, value = status?.autoIncrease != true) })
             else PageBody(page) {
                 val feature = listOf("", Features.ACTIVITIES, Features.TIMER, Features.FILES, Features.GENERATOR)[page]
                 if (feature !in status?.capabilities.orEmpty()) {
@@ -154,6 +154,18 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                     }
                     3 -> {
                         ProgressReadout(safeState, progressModeChanged)
+                        SeekBar(safeState, seekPosition)
+                        val speed = status?.playbackSpeedPercent
+                        val controls = canAct && Features.TRANSPORT in status?.capabilities.orEmpty() && status?.sourceToken != null
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(onClick = { option(Command.PLAYBACK_SPEED, speed!! - 25, null) },
+                                enabled = controls && speed != null && speed > 25,
+                                modifier = Modifier.size(48.dp).semantics { contentDescription = "Slower playback" }) { Text("−") }
+                            Text(speed?.let { String.format(Locale.US, "%.2f×", it / 100.0) } ?: "—", fontSize = 12.sp)
+                            IconButton(onClick = { option(Command.PLAYBACK_SPEED, speed!! + 25, null) },
+                                enabled = controls && speed != null && speed < 400,
+                                modifier = Modifier.size(48.dp).semantics { contentDescription = "Faster playback" }) { Text("+") }
+                        }
                         PageButton(if (status?.playing == true) "Pause" else "Play", canAct && status?.ready == true, playback)
                         Row {
                             IconButton(onClick = { send(Command.SEEK, direction = -1) }, enabled = canAct && status?.seekable == true,
@@ -261,6 +273,27 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
             }
         }
     }
+}
+
+@Composable private fun SeekBar(state: WatchUiState, seek: (String, Int) -> Unit) {
+    val status = state.status
+    val duration = status?.durationSeconds?.takeIf { it.isFinite() && it > 0 }
+    val token = status?.sourceToken
+    val enabled = state.fresh && !state.pending && status?.seekable == true && duration != null &&
+        token != null && Features.TRANSPORT in status.capabilities
+    var draft by remember(token, enabled) { mutableStateOf<Float?>(null) }
+    val current = ((state.progress?.elapsed?.toDouble() ?: status?.positionSeconds ?: 0.0) /
+        (duration ?: 1.0) * 1000).toFloat().coerceIn(0f, 1000f)
+    androidx.compose.material3.Slider(value = draft ?: current, enabled = enabled,
+        onValueChange = { draft = it }, valueRange = 0f..1000f,
+        onValueChangeFinished = {
+            val target = draft
+            draft = null
+            if (enabled && target != null && token != null) seek(token, target.toInt().coerceIn(0, 1000))
+        }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("playback-seek").semantics {
+            contentDescription = "Playback position"
+        })
+    if (draft != null && duration != null) Text("Seek: ${time(duration * draft!! / 1000)}", fontSize = 10.sp)
 }
 
 @Composable private fun ProgressReadout(state: WatchUiState, cycle: () -> Unit) {

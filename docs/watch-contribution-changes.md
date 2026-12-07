@@ -16,6 +16,11 @@ versioning, signing and distribution.
 - Channel Swap on every page uses the existing phone swap setting. Its confirmed state follows
   the phone; it does not swap numeric power/limit settings or change source/playback. Older peers
   without the optional capability keep their other controls and show Swap disabled.
+- Power includes an Auto increase toggle using the phone's existing per-channel timing and
+  limits. Player adds a seek slider that previews locally and commits once on release, plus
+  file playback speed from 0.25x to 4x in 0.25x steps. File-instance tokens prevent delayed seek
+  or speed commands affecting a replacement file. Phone state is authoritative; opening the
+  watch never restores an on command or starts playback. The chart remains phone-only.
 - Tap Player progress to cycle elapsed time (stopwatch), remaining time (hourglass) and played/
   remaining percentages. Remember this local watch preference. Display-only monotonic updates use
   actual reported playback speed, replace their anchor on fresh snapshots and freeze when stale.
@@ -50,6 +55,9 @@ versioning, signing and distribution.
   the watch minimum is API 30. Compatible Google Play services and watch-specific pairing
   requirements apply. Device-specific verification does not establish universal compatibility.
   Matching phone/watch application IDs and signing are needed.
+- Wear also uses the existing Compose Material3 dependency/BOM for the accessible seek slider;
+  this adds no separate version or phone dependency. New playback commands are optional and
+  older peers disable their controls while retaining the existing controller functions.
 - Add capability advertisement, Wear message-listener service, initialization/foreground wiring
   and optional phone settings. Paired-watch access remains off by default. Existing HTTP remote
   access is separate; no new HTTP server or extra phone companion is added.
@@ -72,9 +80,9 @@ versioning, signing and distribution.
 
 ## Verification and limits
 
-Recorded on the clean source: 80 JVM tests pass; phone/watch debug APKs build independently.
-The corresponding development validation has 122 JVM tests, 25 distinct watch UI checks (including large-font/round-screen
-visibility and progress layout), ten phone-adapter tests including an actual minute
+Recorded on the clean source: 84 JVM tests pass; phone/watch debug APKs build independently.
+The corresponding development validation has 126 JVM tests, 28 distinct watch UI checks (including large-font/round-screen
+visibility and progress layout), eleven phone-adapter tests including an actual minute
 countdown, phone swap semantics and playback-clock reporting, and ten Windows PowerShell 5.1 installer
 checks (nine fake-ADB scenarios plus default-manifest lookup from another working folder). Emulator tests configure
 no output devices. Lint has no errors; existing phone warnings are recorded separately. The
@@ -134,6 +142,7 @@ controller-core/src/test/java/dev/control/contract/ControlEngineTest.kt
 controller-core/src/test/java/dev/control/contract/ControllerClientTest.kt
 controller-core/src/test/java/dev/control/contract/DeadlineTimerTest.kt
 controller-core/src/test/java/dev/control/contract/ExtendedControlTest.kt
+controller-core/src/test/java/dev/control/contract/PlaybackControlsTest.kt
 controller-core/src/test/java/dev/control/contract/PlaybackProgressTest.kt
 controller-core/src/test/java/dev/control/contract/WatchOptionsTest.kt
 docs/controller-interface.md

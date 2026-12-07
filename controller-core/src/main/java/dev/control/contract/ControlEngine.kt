@@ -105,6 +105,26 @@ class ControlEngine(
                     }
                     Command.CLOSE -> { grants.clear(); (host as? WatchOptionsHost)?.watchClosed() }
                     Command.OPEN, Command.STATUS -> Unit
+                    Command.AUTO_INCREASE, Command.SEEK_POSITION, Command.PLAYBACK_SPEED -> {
+                        val controls = host as? PlaybackControlsHost
+                        val snapshot = host.status()
+                        if (controls == null || Features.TRANSPORT !in snapshot.capabilities) failure = "unsupported"
+                        else when (request.command) {
+                            Command.AUTO_INCREASE -> controls.autoIncrease(requireNotNull(request.value))
+                            Command.SEEK_POSITION -> {
+                                require(request.item.isNotEmpty() && request.item == snapshot.sourceToken)
+                                require(snapshot.seekable && snapshot.durationSeconds?.let { it.isFinite() && it > 0 } == true)
+                                require(request.positionPermille in 0..1000)
+                                controls.seekPosition(request.item, request.positionPermille)
+                            }
+                            Command.PLAYBACK_SPEED -> {
+                                require(request.item.isNotEmpty() && request.item == snapshot.sourceToken)
+                                require(request.percent in 25..400 && request.percent % 25 == 0)
+                                controls.playbackSpeed(request.item, request.percent)
+                            }
+                            else -> Unit
+                        }
+                    }
                     Command.SWAP_CHANNELS -> {
                         val channels = host as? ChannelSwapHost
                         if (channels == null || Features.SWAP !in host.status().capabilities) failure = "unsupported"

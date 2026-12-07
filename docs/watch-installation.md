@@ -262,13 +262,27 @@ Control reads the phone state; it never replays a saved swap command.
 
 On **Player**, tap the progress readout to cycle **stopwatch / Elapsed**, **hourglass / Remaining**,
 and **Percentage**, which shows both percent played and percent left. The watch remembers this
-display choice across reopening. Remaining is file time at the current playback speed, not the
-Sleep timer. For unknown/indefinite length, it shows **Unknown length** instead of inventing a
+display choice across reopening. Remaining is the unplayed file duration, rather than a wall-clock estimate or the
+Sleep timer. At higher playback speeds it counts down faster. For unknown/indefinite length, it shows **Unknown length** instead of inventing a
 percentage. The readout uses the existing one-second phone status checks; between them it can
 estimate locally from the reported playback rate. Approximate time values have a tilde (~).
 Counts freeze when feedback is stale and reset to fresh phone state after seek/pause/source/speed
 changes. Recording clocks and older hosts without a rate use confirmed snapshots only. Tapping
 this readout never sends a playback command or adds a phone query.
+
+On **Power**, scroll below the A/B controls to **Auto increase: On/Off**. This controls the
+phone's existing automatic power increase. It adds one power unit to each nonzero channel at
+that channel's configured interval, within its power limit; mute suspends increases. Configure
+the intervals on the phone (default 120 seconds). It is separate from Generator Auto change.
+The watch shows confirmed phone state and never re-enables it just because Control reopened.
+
+On **Player**, the **Playback position** slider is available for seekable files of known length.
+Drag to preview a destination, then release to seek once. The +/-10-second buttons remain below.
+Scroll for **Slower playback / Faster playback**: these change file speed in 0.25x steps between
+0.25x and 4x, matching the phone's Player setting. They do not start playback. Controls are
+disabled for older phone apps or unavailable/stale feedback. Changing the file or losing the
+connection cancels a pending slider gesture; reconnecting never replays it. The chart button
+remains phone-only. Folder browsing, Shuffle and Loop belong to a separate future update.
 
 To use the **Sleep timer**, swipe to its page, choose 15/30/60 minutes or adjust by one minute,
 then scroll to **Start timer**. Merely selecting a duration does not start it. The countdown appears

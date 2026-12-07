@@ -120,8 +120,12 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
                channel: Int = 0, direction: Int = 0, minutes: Int = 0) {
         client.action(command, target, item, value, channel, direction, minutes)?.let { send(it, generation) }
     }
+    fun seekPosition(token: String, permille: Int) {
+        client.action(Command.SEEK_POSITION, item = token, positionPermille = permille)?.let { send(it, generation) }
+    }
     fun option(command: Command, percent: Int, mode: DisplayMode?) {
-        client.action(command, percent = percent, displayMode = mode)?.let { send(it, generation) }
+        client.action(command, percent = percent, displayMode = mode,
+            item = if (command == Command.PLAYBACK_SPEED) client.status?.sourceToken.orEmpty() else "")?.let { send(it, generation) }
     }
     fun page(page: Int) {
         catalogKind = when (page) { 1 -> "activities"; 3 -> "files"; else -> null }

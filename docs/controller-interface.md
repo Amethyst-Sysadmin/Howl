@@ -153,3 +153,13 @@ Errors are generic codes: `version`, `invalid`, `disabled`, `session`, `sequence
 Reconnect with a new session and fresh snapshot; never replay old commands. Leaving the watch or
 losing its connection leaves phone playback unchanged. The contract confirms host state, not
 physical output or guaranteed emergency delivery.
+
+## Optional playback_controls capability
+
+AUTO_INCREASE uses an explicit value boolean. SEEK_POSITION uses item=sourceToken and
+positionPermille in 0..1000; PLAYBACK_SPEED uses item=sourceToken and percent in 25..400,
+in multiples of 25. Status adds optional sourceToken and playbackSpeedPercent. Tokens are opaque
+and change when the loaded file instance changes; no document names or paths are exposed.
+Both host and engine validate bounds/token. Seek also requires finite positive duration and
+seekability. A slider previews locally and commits once on release; stale/file changes cancel
+the gesture. These commands never start playback, restore state or retry after reconnect.

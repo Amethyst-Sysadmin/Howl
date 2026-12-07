@@ -1,4 +1,4 @@
-# Paired watch controller (version 4)
+# Paired watch controller (version 5)
 
 This contribution adds a generic **Control** Wear OS app and a phone adapter within Howl.
 It uses Wear OS Data Layer and Google Play services. Bluetooth can carry the connection;
@@ -144,3 +144,12 @@ See the [fixed-function reusable interface](controller-interface.md) for other h
 References: [Data Layer](https://developer.android.com/training/wearables/data/overview),
 [watch debugging](https://developer.android.com/training/wearables/get-started/debug-wifi),
 [document access](https://developer.android.com/training/data-storage/shared/documents-files).
+
+## Version 5 playback additions
+
+Power includes a confirmed Auto increase toggle below the channel controls. The phone owns its
+timing and power limits; no saved watch command is replayed. Player adds release-only absolute
+seeking and 0.25x–4x file-speed adjustment in 0.25x steps. An opaque per-loaded-file token rejects
+commands if a different file was loaded before delivery. Unknown durations disable absolute
+seeking. Existing freshness, single-use authorization, duplicates and no-queue rules apply.
+The pulse chart remains phone-only. Folder playback is a separate proposal.

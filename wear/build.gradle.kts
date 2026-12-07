@@ -10,8 +10,8 @@ android {
         applicationId = providers.gradleProperty("controllerApplicationId").getOrElse("com.example.howl")
         minSdk = 30
         targetSdk = 37
-        versionCode = 4
-        versionName = "0.4.0"
+        versionCode = 5
+        versionName = "0.5.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true }
@@ -23,6 +23,7 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.wear.compose.material3)
+    implementation(libs.androidx.material3)
     implementation(libs.play.services.wearable)
     implementation(libs.kotlinx.serialization.json)
     testImplementation(libs.junit)

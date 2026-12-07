@@ -8,7 +8,7 @@
 <text x="50.0" y="244" font-family="sans-serif" font-size="16" fill="#ffffff">B power   − / +</text>
 <text x="50.0" y="282" font-family="sans-serif" font-size="16" fill="#ffffff">Interlinked chain</text>
 <text x="50.0" y="320" font-family="sans-serif" font-size="16" fill="#ffffff">Link is remembered</text>
-<text x="50.0" y="358" font-family="sans-serif" font-size="16" fill="#ffffff">Mute / Swap / Stop</text>
+<text x="50.0" y="358" font-family="sans-serif" font-size="16" fill="#ffffff">Auto increase: On/Off</text>
 <rect x="262.0" y="120" width="212.0" height="440" rx="24" fill="#142335"/>
 <text x="282.0" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Activity  2/5</text>
 <text x="282.0" y="206" font-family="sans-serif" font-size="16" fill="#ffffff">Play / Pause</text>
@@ -28,10 +28,10 @@
 <rect x="726.0" y="120" width="212.0" height="440" rx="24" fill="#142335"/>
 <text x="746.0" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Player  4/5</text>
 <text x="746.0" y="206" font-family="sans-serif" font-size="16" fill="#ffffff">Tap time / %</text>
-<text x="746.0" y="244" font-family="sans-serif" font-size="16" fill="#ffffff">Play / Pause</text>
+<text x="746.0" y="244" font-family="sans-serif" font-size="16" fill="#ffffff">Drag seek, then release</text>
 <text x="746.0" y="282" font-family="sans-serif" font-size="16" fill="#ffffff">−10 / +10 seconds</text>
-<text x="746.0" y="320" font-family="sans-serif" font-size="16" fill="#ffffff">Recent files</text>
-<text x="746.0" y="358" font-family="sans-serif" font-size="16" fill="#ffffff">Scroll full list</text>
+<text x="746.0" y="320" font-family="sans-serif" font-size="16" fill="#ffffff">Speed: − 1.00× +</text>
+<text x="746.0" y="358" font-family="sans-serif" font-size="16" fill="#ffffff">Play / Recent files</text>
 <text x="746.0" y="396" font-family="sans-serif" font-size="16" fill="#ffffff">Footer: Discreet</text>
 <rect x="958.0" y="120" width="212.0" height="440" rx="24" fill="#142335"/>
 <text x="978.0" y="162" font-family="sans-serif" font-size="23" font-weight="bold" fill="#7de4d4">Generator  5/5</text>

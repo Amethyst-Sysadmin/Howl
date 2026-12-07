@@ -9,6 +9,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -35,7 +37,7 @@ class ControlActivity : ComponentActivity() {
             val state by model.ui.collectAsStateWithLifecycle()
             MaterialTheme { ControllerPages(state, model::adjust, model::linked, model::mute,
                 model::playback, { model.stopPlayback() }, model::page, model::catalog, model::action,
-                model::option, { finish() }, model::progressMode) }
+                model::option, { finish() }, model::progressMode, model::seekPosition) }
         }
     }
     override fun onStart() { super.onStart(); model.start() }
@@ -44,12 +46,13 @@ class ControlActivity : ComponentActivity() {
 
 @Composable
 fun ControlScreen(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> Unit,
-                  mute: () -> Unit, playback: () -> Unit, embedded: Boolean = false) {
+                  mute: () -> Unit, playback: () -> Unit, embedded: Boolean = false, autoIncrease: () -> Unit = {}) {
     val status = state.status
     val canAdjust = state.fresh && !state.pending
     // Keep the widest controls near the equator; top/bottom text stays within the round inset.
-    Box(Modifier.fillMaxSize().background(Color.Black).testTag("controller"), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(184.dp)) {
+    Box(Modifier.fillMaxSize().background(Color.Black).testTag("controller"), contentAlignment = if (embedded) Alignment.TopCenter else Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(184.dp)
+            .then(if (embedded) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
             if (!embedded) {
             Text(status?.appName ?: "Control", fontSize = 11.sp, lineHeight = 12.sp, maxLines = 1,
                 modifier = Modifier.widthIn(max = 96.dp),
@@ -71,6 +74,11 @@ fun ControlScreen(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> U
                     }) {
                     ChainIcon(state.linked)
                 }
+            }
+            if (embedded) Button(onClick = autoIncrease, enabled = canAdjust &&
+                dev.control.contract.Features.TRANSPORT in status?.capabilities.orEmpty(),
+                modifier = Modifier.width(152.dp).height(48.dp), contentPadding = PaddingValues(4.dp)) {
+                Text("Auto increase: ${if (status?.autoIncrease == true) "On" else "Off"}", fontSize = 11.sp)
             }
             if (!embedded) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Button(onClick = mute, contentPadding = PaddingValues(4.dp), enabled = state.reachable &&

@@ -52,7 +52,8 @@ class ControllerPagesTest {
                             commands += command
                             live.value = if (mode != null) live.value.copy(display = DisplayStatus(mode, true))
                                 else live.value.copy(activityProbability = percent)
-                        }, { commands += Command.CLOSE }, { progressMode.value = progressMode.value.next() })
+                        }, { commands += Command.CLOSE }, { progressMode.value = progressMode.value.next() },
+                        { _, _ -> commands += Command.SEEK_POSITION })
                 }
             }
         }
@@ -262,6 +263,39 @@ class ControllerPagesTest {
         compose.onNodeWithText("0% left").assertIsDisplayed()
         compose.onNodeWithContentDescription("Stop").assertIsDisplayed()
         screenshot("pages-progress-large.png")
+    }
+    @Test fun transportControlsAreCapabilityGatedAndSpeedDoesNotStartPlayback() {
+        render(value = status.copy(source = "file", seekable = true, durationSeconds = 100.0,
+            sourceToken = "fixture-token", playbackSpeedPercent = 100,
+            capabilities = status.capabilities + Features.TRANSPORT))
+        compose.onNodeWithText("Auto increase: Off").performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(listOf(Command.AUTO_INCREASE), commands.toList()); commands.clear() }
+        repeat(3) { next() }
+        compose.onNodeWithTag("playback-seek").assertIsEnabled()
+        compose.onNodeWithContentDescription("Faster playback").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(listOf(Command.PLAYBACK_SPEED), commands.toList()) }
+        compose.onNodeWithContentDescription("Stop").assertIsDisplayed()
+        screenshot("pages-transport.png")
+    }
+    @Test fun seekSendsOneCommandOnlyOnRelease() {
+        render(value = status.copy(source = "file", seekable = true, durationSeconds = 100.0,
+            sourceToken = "fixture-token", playbackSpeedPercent = 100,
+            capabilities = status.capabilities + Features.TRANSPORT))
+        repeat(3) { next() }
+        compose.onNodeWithTag("playback-seek").performTouchInput {
+            down(Offset(width * .2f, height / 2f))
+            moveTo(Offset(width * .65f, height / 2f))
+        }
+        compose.runOnIdle { assertTrue(commands.isEmpty()) }
+        compose.onNodeWithTag("playback-seek").performTouchInput { up() }
+        compose.runOnIdle { assertEquals(listOf(Command.SEEK_POSITION), commands.toList()) }
+    }
+    @Test fun oldPhoneDisablesNewTransportControls() {
+        render()
+        compose.onNodeWithText("Auto increase: Off").assertIsNotEnabled()
+        repeat(3) { next() }
+        compose.onNodeWithTag("playback-seek").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Faster playback").performScrollTo().assertIsNotEnabled()
     }
     private fun screenshot(name: String) {
         compose.mainClock.advanceTimeBy(1_000)
