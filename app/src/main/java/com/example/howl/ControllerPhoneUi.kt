@@ -31,15 +31,15 @@ fun SleepTimerButton(modifier: Modifier = Modifier) {
     }
     TooltipBox(positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
         tooltip = { PlainTooltip { Text("Sleep timer") } }, state = rememberTooltipState()) {
-        FilledTonalIconButton(onClick = { show = true }, modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 50.dp)
+        Button(onClick = { show = true }, contentPadding = PaddingValues(2.dp), modifier = modifier.sizeIn(minWidth = 48.dp, minHeight = 50.dp)
             .semantics { contentDescription = "Sleep timer"
                 stateDescription = buttonStatus.remainingSeconds?.let {
                     "${if (buttonStatus.fading) "Fading, " else ""}$it seconds remaining"
-                } ?: "Off" }, colors = IconButtonDefaults.filledTonalIconButtonColors(
+                } ?: "Off" }, colors = ButtonDefaults.buttonColors(
                     containerColor = if (buttonStatus.remainingSeconds != null) MaterialTheme.colorScheme.tertiary
-                        else MaterialTheme.colorScheme.secondaryContainer,
+                        else MaterialTheme.colorScheme.primary,
                     contentColor = if (buttonStatus.remainingSeconds != null) MaterialTheme.colorScheme.onTertiary
-                        else MaterialTheme.colorScheme.onSecondaryContainer)) {
+                        else MaterialTheme.colorScheme.onPrimary)) {
             Icon(painterResource(R.drawable.sleep_fade), contentDescription = null, modifier = Modifier.size(24.dp))
         }
     }
@@ -49,9 +49,11 @@ fun SleepTimerButton(modifier: Modifier = Modifier) {
         LaunchedEffect(Unit) { while (true) { status = SleepTimer.status(); delay(1000) } }
         AlertDialog(onDismissRequest = { show = false }, title = { Text("Sleep timer") },
             text = { Column {
-                Text(status.remainingSeconds?.let { "${if (status.fading) "Fading; stops in" else "Stops in"} ${it / 60}:${(it % 60).toString().padStart(2, '0')}" }
-                    ?: if (status.expired) "Timer finished" else "Stop in:")
                 Text("Fades output over the final 10 seconds, then stops. Time includes pause and mute; power settings stay unchanged. Changing or cancelling a fading timer stops playback first.")
+                status.remainingSeconds?.let {
+                    Text("${if (status.fading) "Fading; stops in" else "Timer running; stops in"} ${it / 60}:${(it % 60).toString().padStart(2, '0')}")
+                }
+                Text("Stop in:")
                 Row { listOf(15, 30, 60).forEach { value ->
                     TextButton(onClick = { minutes = value }) { Text("$value min") }
                 } }
@@ -71,7 +73,7 @@ fun WatchDisplayButton() {
     LaunchedEffect(Unit) { while (true) { status = WatchDisplay.status(); delay(500) } }
     val label = when (status.mode) {
         DisplayMode.DISCREET, DisplayMode.TEMPORARY -> "Discreet"
-        DisplayMode.ALWAYS -> "Always Show 🔒"
+        DisplayMode.ALWAYS -> "Always Show ðŸ”’"
     }
     Text("Watch activity display", style = MaterialTheme.typography.titleSmall)
     Button(onClick = { show = true }) {
@@ -87,8 +89,8 @@ fun WatchDisplayButton() {
                     onClick = { WatchDisplay.set(mode); status = WatchDisplay.status(); show = false }) {
                     Text(when (mode) {
                         DisplayMode.DISCREET -> "Discreet"
-                        DisplayMode.TEMPORARY -> "Discreet — show temporarily"
-                        DisplayMode.ALWAYS -> "Always Show 🔒"
+                        DisplayMode.TEMPORARY -> "Discreet â€” show temporarily"
+                        DisplayMode.ALWAYS -> "Always Show ðŸ”’"
                     }, color = if (mode == DisplayMode.DISCREET) MaterialTheme.colorScheme.onSurface else Color(0xFFFF8A80),
                         textDecoration = if (mode == DisplayMode.TEMPORARY) TextDecoration.LineThrough else TextDecoration.None)
                 }

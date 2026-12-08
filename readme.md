@@ -21,6 +21,9 @@ A pre-built APK file for the latest version can be <a href="https://github.com/A
 
 Additional downloads, including older versions and the Kodi add-on, may be found on the main <a href="https://github.com/Amethyst-Sysadmin/Howl/releases">Releases page</a>.
 
+[Optional watch setup](docs/watch-installation.md): install Control on a paired Wear OS watch.
+The phone APK can still be installed using the method above.
+
 ## Supported devices
 
 The output devices supported by Howl are:

@@ -38,4 +38,12 @@ class PhoneTimerUiTest {
         compose.onNodeWithText("Start timer").performClick()
         compose.runOnIdle { assertNotNull(SleepTimer.deadlineMillis()); SleepTimer.set(0) }
     }
+    @Test fun explanationPrecedesStopInAndMinutesFollowItImmediately() {
+        compose.onNodeWithContentDescription("Sleep timer").performClick()
+        val explanation = compose.onNodeWithText("Fades output over", substring = true).fetchSemanticsNode().boundsInRoot
+        val label = compose.onNodeWithText("Stop in:").fetchSemanticsNode().boundsInRoot
+        val preset = compose.onNodeWithText("15 min").fetchSemanticsNode().boundsInRoot
+        assertTrue(explanation.bottom <= label.top)
+        assertTrue(label.bottom <= preset.top)
+    }
 }

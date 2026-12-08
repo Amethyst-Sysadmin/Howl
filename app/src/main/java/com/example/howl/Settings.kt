@@ -305,6 +305,7 @@ fun RemoteAccessSettingsPanel(
             checked = watchControl,
             onCheckedChange = {
                 Prefs.watchControl.value = it
+                if (!it) WatchOutputs.cancelPending()
                 Prefs.watchControl.save()
                 WatchControl.engine.revoke()
             }

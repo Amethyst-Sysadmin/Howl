@@ -1,4 +1,4 @@
-# Paired watch controller (version 6)
+# Paired watch controller (version 7)
 
 This contribution adds a generic **Control** Wear OS app and a phone adapter within Howl.
 It uses Wear OS Data Layer and Google Play services. Bluetooth can carry the connection;
@@ -82,8 +82,8 @@ the watch has the same control after the list and a blank spacer:
 
 The phone owns this policy; either device can set it. Temporary disclosure requires an active
 watch page and resets on page changes, backgrounding, connection loss or session expiry. It is
-never armed for an offline watch. Always Show survives app restarts, but a stale/disconnected
-watch hides cached names until fresh status arrives. Turning watch control off revokes access
+never armed for an offline watch. Always Show survives app restarts. A real disconnect or a 15-second display lease expiry
+hides cached names; routine command-refresh delays do not alternate names and aliases. Turning watch control off revokes access
 and clears temporary state while retaining the persistent choice. Retired name switches do not
 silently migrate into permanent disclosure. Phone UI filenames are unaffected by this policy.
 
@@ -179,3 +179,32 @@ leave raw recordings unaffected. Auto increase is suspended during fading. Stop/
 immediate. Cancelling/replacing a fading timer stops before removing the envelope; resumption
 requires explicit Play. Fade state survives watch loss and is reconstructed from the persisted
 phone deadline after process restart; reboot clears the timer as before. Phone/watch say Fading.
+
+## Version 7: stable feedback and device connection
+
+Command freshness remains three seconds from request send, with single-use grants and no queued
+mutations. Display/privacy continuity has a separate 15-second lease. Page changes retain the
+last snapshot and list rows while invalidating old-view grants. Polls are coalesced; discovery
+runs on connection/capability changes and while seeking a peer, rather than before every poll.
+Encoding/decoding runs off the watch UI thread. A connection dot/state is separate from the stable
+page title. Whole catalogue revisions are staged and swapped atomically; matching overtaken
+catalogue responses cannot roll back newer values or restore revoked names. Page scroll states
+are retained, including through Discreet changes and page returns. A failed/late command is never replayed.
+
+Power lists configured Bluetooth outputs by opaque process-local handles and generic numbered
+labels, with connection/setup state, available battery and explicit Connect/Disconnect. Connect
+requires a remembered device, phone Bluetooth permissions and an enabled adapter. It uses only
+the remembered address, not the first nearby device of the same model. Initial configuration
+and permissions stay on the phone. The async operation returns promptly; Disconnect cancels a
+pending attempt and preempts older connect requests. Turning watch control off cancels pending
+connection attempts. No new Bluetooth or network permission is added to the watch.
+
+Connecting does not start stopped playback. A newly ready output during playback uses its own
+Gentle start envelope, capped together with the global start/sleep envelopes, without resetting
+another output's ramp. Raw recordings are unaffected. Physical output acceptance is still required.
+The phone moon matches the existing idle/active button colors; the timer explanation precedes
+Stop in and its minute choices. The watch timer readout also has the active-state moon, keeping the heading uncluttered.
+
+The end-user guide covers the original phone APK installation, optional Wear Installer 2 phone-to-watch
+installation and the Windows menu/launcher. Google tools setup is optional, checksum-verified and
+remembered per Windows user. See [release packaging](watch-release.md) for the publisher workflow.

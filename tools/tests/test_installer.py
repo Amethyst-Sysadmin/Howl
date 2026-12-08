@@ -18,7 +18,8 @@ class FakeAdb {
    if(mode!="NONE" && (mode!="PAIR" || File.Exists(log+".connected"))) {
     Console.WriteLine("qa-watch\tdevice"); Console.WriteLine("qa-phone\tdevice");
     Console.WriteLine("emulator-1234\tdevice");
-    if(mode=="MULTI") Console.WriteLine("qa-watch-b\tdevice");
+    if(mode=="MULTI" || mode=="NOID" || mode=="GENERIC") Console.WriteLine("qa-watch-b\tdevice");
+    if(mode=="DUPLICATE") Console.WriteLine("qa-watch-alias\tdevice");
    } return 0;
   }
   if(a[0]=="mdns") {Console.WriteLine("Discovery test fixture");return 0;}
@@ -36,8 +37,10 @@ class FakeAdb {
    }
    if(a[3]=="getprop") {
     if(a[4]=="ro.build.characteristics") Console.WriteLine(serial.Contains("watch")?"nosdcard,watch":"nosdcard");
+    else if(a[4]=="ro.serialno") Console.WriteLine(mode=="NOID"?"unknown":mode=="GENERIC"?"factory-default":serial.Replace("-alias",""));
     else Console.WriteLine(serial.Contains("watch")?"Test watch":"Test phone");return 0;
    }
+   if(a[3]=="settings") {Console.WriteLine(mode=="GENERIC"?(serial.EndsWith("-b")?"0000000000000002":"0000000000000001"):"null");return 0;}
    if(a[3]=="dumpsys") {Console.WriteLine("versionCode="+(serial.Contains("watch")?"3":"215")+" minSdk=30");return 0;}
   }
   return 2;
@@ -63,7 +66,7 @@ def run(name,inputs='Y\n',mode='NORMAL',target='Watch',expected=0,serial=None,al
     if log.exists(): log.unlink()
     connection=Path(str(log)+'.connected')
     if connection.exists(): connection.unlink()
-    env=os.environ.copy(); env.update(CONTROLLER_INSTALLER_CASE=mode,CONTROLLER_INSTALLER_LOG=str(log))
+    env=os.environ.copy(); env.update(CONTROLLER_INSTALLER_CASE=mode,CONTROLLER_INSTALLER_LOG=str(log),LOCALAPPDATA=str(qa/'local-data'))
     args=[str(pwsh),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(root/'tools/Install-Controller.ps1'),
         '-ManifestPath',str(path),'-AdbPath',str(qa/'adb.exe'),'-Target',target]
     result=subprocess.run(args,input=inputs,text=True,capture_output=True,env=env,timeout=40)
@@ -71,7 +74,8 @@ def run(name,inputs='Y\n',mode='NORMAL',target='Watch',expected=0,serial=None,al
     calls=log.read_text() if log.exists() else ''
     installs=[line for line in calls.splitlines() if line.startswith('INSTALL|')]
     if serial:
-        assert installs==[f'INSTALL|{serial}|fixture-{target.lower()}.apk'],(name,installs)
+        role = 'watch' if target == 'Menu' else target.lower()
+        assert installs==[f'INSTALL|{serial}|fixture-{role}.apk'],(name,installs)
     else: assert not installs,(name,installs)
     print(name+': passed')
 run('watch-update',serial='qa-watch')
@@ -83,6 +87,12 @@ run('bad-hash',expected=1,alter=lambda m:m['watch'].update(sha256='0'*64))
 run('invalid-package',expected=1,alter=lambda m:[m[k].update(applicationId='bad;command') for k in ['phone','watch']])
 run('refused-port','Y\nwatch.local:12345\n',mode='NONE',expected=1)
 run('first-pair','N\nwatch.local:12346\n123456\nwatch.local:12345\nY\n',mode='PAIR',serial='qa-watch')
+run('duplicate-addresses-one-watch',mode='DUPLICATE',serial='qa-watch')
+run('same-model-without-device-id','2\nY\n',mode='NOID',serial='qa-watch-b')
+run('same-factory-serial-different-devices','2\nY\n',mode='GENERIC',serial='qa-watch-b')
+run('menu-watch','1\nY\n',target='Menu',serial='qa-watch')
+run('menu-verify-both','3\n',target='Menu')
+run('menu-cancel','Q\n',target='Menu',expected=2)
 # Exercise the exact documented default without ManifestPath, from another working folder.
 shutil.copyfile(root/'tools/Install-Controller.ps1',qa/'Install-Controller.ps1')
 (qa/'verification.json').write_text(json.dumps(base),encoding='utf-8')
@@ -91,4 +101,4 @@ result=subprocess.run([str(pwsh),'-NoProfile','-ExecutionPolicy','Bypass','-File
 assert result.returncode==0, result.stdout+result.stderr
 assert 'Verification complete. No ADB or device operations performed.' in result.stdout, result.stdout
 print('default-manifest-from-other-folder: passed')
-print('Ten isolated PowerShell 5.1 installer scenarios passed; no real ADB/device was used.')
+print('Sixteen isolated PowerShell 5.1 installer scenarios passed; no real ADB/device was used.')

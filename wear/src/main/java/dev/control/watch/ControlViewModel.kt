@@ -26,9 +26,14 @@ data class WatchUiState(
     val catalogErrors: Set<String> = emptySet(),
     val progress: PlaybackProgress? = null,
     val progressMode: ProgressMode = ProgressMode.ELAPSED,
+    val controlsReady: Boolean = fresh && !pending,
+    val namesVisible: Boolean = fresh,
+    val roundTripMillis: Long? = null,
+    val refreshingCatalogs: Set<String> = emptySet(),
 )
 
-class ControlViewModel(application: Application) : AndroidViewModel(application), MessageClient.OnMessageReceivedListener {
+class ControlViewModel(application: Application) : AndroidViewModel(application), MessageClient.OnMessageReceivedListener,
+    CapabilityClient.OnCapabilityChangedListener {
     private val client = ControllerClient(SystemClock::elapsedRealtime) { UUID.randomUUID().toString() }
     private val messages = Wearable.getMessageClient(application)
     private val capabilities = Wearable.getCapabilityClient(application)
@@ -42,6 +47,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     private var progressMode = preferences.progressMode()
     private var catalogKind: String? = null
     private var entry = 0
+    private var lastPeer: String? = null
 
     fun start() {
         if (job != null) return
@@ -52,6 +58,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
         job = viewModelScope.launch {
             try {
                 messages.addListener(this@ControlViewModel).awaitResult()
+                capabilities.addListener(this@ControlViewModel, ControlProtocol.CAPABILITY).awaitResult()
                 launch {
                     while (isActive) {
                         client.tick()
@@ -59,16 +66,14 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
                         delay(200)
                     }
                 }
+                var discoveryAt = 0L
                 while (isActive) {
                     try {
-                        val nodes = capabilities.getCapability(ControlProtocol.CAPABILITY,
-                            CapabilityClient.FILTER_REACHABLE).awaitResult().nodes
-                        val node = nodes.sortedWith(compareByDescending<Node> { it.isNearby }.thenBy { it.id }).firstOrNull()
-                        if (node?.id != peer) {
-                            client.disconnect(if (node == null) "Phone unavailable" else "Connecting")
-                            peer = node?.id
+                        if (peer == null && SystemClock.elapsedRealtime() >= discoveryAt) {
+                            discover(activeGeneration)
+                            discoveryAt = SystemClock.elapsedRealtime() + 5_000
                         }
-                        if (peer != null) send(client.poll(), activeGeneration)
+                        if (peer != null) client.pollIfIdle()?.let { send(it, activeGeneration) }
                         else publish()
                     } catch (e: CancellationException) { throw e }
                     catch (_: Exception) {
@@ -95,6 +100,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
         job?.cancel()
         job = null
         messages.removeListener(this)
+        capabilities.removeListener(this, ControlProtocol.CAPABILITY)
         peer = null
         client.disconnect()
         publish()
@@ -102,7 +108,7 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
 
     fun linked() {
         val node = peer ?: return
-        if (!client.fresh) return
+        if (client.status == null) return
         client.setLinked(!client.linked)
         preferences.setLinked(node, client.linked)
         publish()
@@ -129,8 +135,8 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     }
     fun page(page: Int) {
         catalogKind = when (page) { 1 -> "activities"; 3 -> "files"; else -> null }
-        client.showPage(page)
-        if (peer != null) send(client.poll(), generation) else publish()
+        if (client.showPage(page) && peer != null) client.pollIfIdle()?.let { send(it, generation) }
+        publish()
     }
     fun catalog(kind: String, offset: Int = 0) {
         client.catalog(kind, offset)?.let { send(it, generation) }
@@ -139,42 +145,76 @@ class ControlViewModel(application: Application) : AndroidViewModel(application)
     private fun send(request: ControlRequest, sentGeneration: Int) {
         val node = peer ?: return
         publish()
-        messages.sendMessage(node, ControlProtocol.REQUEST_PATH,
-            ControlProtocol.json.encodeToString(request).encodeToByteArray()).addOnFailureListener {
-            if (generation == sentGeneration) {
-                peer = null
-                client.disconnect("Delivery unconfirmed")
-                publish()
+        viewModelScope.launch {
+            val payload = withContext(Dispatchers.Default) { ControlProtocol.json.encodeToString(request).encodeToByteArray() }
+            if (generation != sentGeneration || peer != node || job == null) return@launch
+            messages.sendMessage(node, ControlProtocol.REQUEST_PATH, payload).addOnFailureListener {
+                if (generation == sentGeneration && peer == node) {
+                    peer = null
+                    client.disconnect("Delivery unconfirmed")
+                    publish()
+                }
             }
+        }
+    }
+
+    override fun onCapabilityChanged(info: CapabilityInfo) {
+        val activeGeneration = generation
+        if (job != null) viewModelScope.launch {
+            runCatching { discover(activeGeneration) }
+        }
+    }
+
+    private suspend fun discover(activeGeneration: Int) {
+        val nodes = capabilities.getCapability(ControlProtocol.CAPABILITY, CapabilityClient.FILTER_REACHABLE).awaitResult().nodes
+        if (generation != activeGeneration) return
+        val node = nodes.sortedWith(compareByDescending<Node> { it.isNearby }.thenBy { it.id }).firstOrNull()
+        if (node?.id != peer) {
+            client.disconnect(if (node == null) "Phone unavailable" else "Connecting")
+            peer = node?.id
+            if (node != null && lastPeer != null && node.id != lastPeer) mutableUi.value = WatchUiState(entry = entry)
+            if (node != null) lastPeer = node.id
+            publish()
         }
     }
 
     override fun onMessageReceived(event: MessageEvent) {
         if (job == null || event.sourceNodeId != peer || event.path != ControlProtocol.RESPONSE_PATH ||
             event.data.size > ControlProtocol.MAX_BYTES) return
-        val response = runCatching {
-            ControlProtocol.json.decodeFromString<ControlResponse>(event.data.decodeToString())
-        }.getOrNull() ?: return
+        val activeGeneration = generation
         viewModelScope.launch {
+            val response = withContext(Dispatchers.Default) {
+                runCatching { ControlProtocol.json.decodeFromString<ControlResponse>(event.data.decodeToString()) }.getOrNull()
+            } ?: return@launch
+            if (job == null || generation != activeGeneration || peer != event.sourceNodeId) return@launch
             val previousRevision = client.snapshotRevision
             client.receive(response)
             if (client.snapshotRevision != previousRevision) progress.sample(client.status)
             peer?.let { client.restoreLinkedPreference(preferences.linked(it)) }
             publish()
             catalogKind?.takeIf { it !in client.catalogErrors }?.let { kind ->
-                val page = client.catalogs[kind]
-                if (page == null) catalog(kind)
-                else page.nextOffset?.let { catalog(kind, it) }
+                client.catalogOffset(kind)?.let { catalog(kind, it) }
             }
         }
     }
 
     private fun publish() {
-        mutableUi.value = WatchUiState(client.status, peer != null && client.connectedSession,
+        val previous = mutableUi.value
+        val fallback = previous.status?.copy(appName = null, activityName = null)
+        val cached = previous.catalogs.filterKeys { it !in client.catalogs }
+            .mapValues { (_, page) -> page.copy(items = page.items.map { it.copy(name = null) }) }
+        mutableUi.value = WatchUiState(client.status ?: fallback, peer != null && client.connectedSession,
             client.fresh, client.pending != null, client.linked,
-            if (client.connectedSession && !client.fresh) "Stale feedback" else client.notice,
-            client.catalogs.toMap(), entry, client.catalogErrors.toSet(),
-            client.status?.let { progress.current(client.fresh) }, progressMode)
+            when {
+                client.pending != null -> "Awaiting phone"
+                client.connectedSession && (!client.fresh || !client.authorized) -> "Updating"
+                else -> client.notice
+            },
+            cached + client.catalogs.toMap(), entry, client.catalogErrors.toSet(),
+            client.status?.let { progress.current(client.fresh) }, progressMode,
+            controlsReady = client.authorized, namesVisible = client.namesVisible && client.status != null,
+            roundTripMillis = client.roundTripMillis,
+            refreshingCatalogs = (cached.keys + client.catalogs.keys).filterNot { client.catalogCurrent(it) }.toSet())
     }
 
     override fun onCleared() { stop() }

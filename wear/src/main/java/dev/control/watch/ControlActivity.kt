@@ -46,13 +46,15 @@ class ControlActivity : ComponentActivity() {
 
 @Composable
 fun ControlScreen(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> Unit,
-                  mute: () -> Unit, playback: () -> Unit, embedded: Boolean = false, autoIncrease: () -> Unit = {}) {
+                  mute: () -> Unit, playback: () -> Unit, embedded: Boolean = false, autoIncrease: () -> Unit = {},
+                  scrollState: androidx.compose.foundation.ScrollState = rememberScrollState(),
+                  deviceConnection: (String, Boolean) -> Unit = { _, _ -> }) {
     val status = state.status
-    val canAdjust = state.fresh && !state.pending
+    val canAdjust = state.controlsReady && state.fresh && !state.pending
     // Keep the widest controls near the equator; top/bottom text stays within the round inset.
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("controller"), contentAlignment = if (embedded) Alignment.TopCenter else Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(184.dp)
-            .then(if (embedded) Modifier.verticalScroll(rememberScrollState()) else Modifier)) {
+            .then(if (embedded) Modifier.verticalScroll(scrollState) else Modifier)) {
             if (!embedded) {
             Text(status?.appName ?: "Control", fontSize = 11.sp, lineHeight = 12.sp, maxLines = 1,
                 modifier = Modifier.widthIn(max = 96.dp),
@@ -68,7 +70,7 @@ fun ControlScreen(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> U
                     PowerRow("B", status?.b?.power, status?.b?.limit, canAdjust,
                         { adjust(1, -1) }, { adjust(1, 1) })
                 }
-                IconButton(onClick = link, enabled = state.fresh,
+                IconButton(onClick = link, enabled = status != null,
                     modifier = Modifier.size(48.dp).semantics {
                         contentDescription = if (state.linked) "Unlink channels" else "Link channels"
                     }) {
@@ -80,6 +82,7 @@ fun ControlScreen(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> U
                 modifier = Modifier.width(152.dp).height(48.dp), contentPadding = PaddingValues(4.dp)) {
                 Text("Auto increase: ${if (status?.autoIncrease == true) "On" else "Off"}", fontSize = 11.sp)
             }
+            if (embedded) DeviceConnections(state, deviceConnection)
             if (!embedded) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Button(onClick = mute, contentPadding = PaddingValues(4.dp), enabled = state.reachable &&
                     (!state.fresh || status?.muted != true || !state.pending),

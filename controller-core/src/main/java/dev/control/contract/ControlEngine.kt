@@ -54,7 +54,8 @@ class ControlEngine(
         } else if (sender != peer || request.session != session) return error("session")
 
         val safety = (request.command == Command.MUTE && request.value == true) ||
-                     (request.command == Command.PLAYBACK && request.value == false)
+                     (request.command == Command.PLAYBACK && request.value == false) ||
+                     (request.command == Command.OUTPUT_CONNECTION && request.value == false)
         // Reject old presentation/mutation packets without blocking Stop, Mute or closure.
         val oldView = request.viewRevision < viewRevision || (request.viewRevision == viewRevision &&
             (request.view != view || request.page != page))
@@ -93,6 +94,11 @@ class ControlEngine(
         if (allowed) {
             try {
                 when (request.command) {
+                    Command.OUTPUT_CONNECTION -> {
+                        val outputs = host as? OutputConnectionHost
+                        if (outputs == null || Features.OUTPUTS !in host.status().capabilities) failure = "unsupported"
+                        else outputs.outputConnection(request.item, requireNotNull(request.value))
+                    }
                     Command.ADJUST -> {
                         require(request.channel in 0..1 && request.direction in listOf(-1, 1))
                         host.adjust(request.channel, request.direction, request.linked)

@@ -42,7 +42,8 @@ versioning, signing and distribution.
   explicit start/resume and unmute shares a smooth output ramp: 1 second for both powers <=30,
   otherwise 2 seconds. Apply after calibration without changing selected powers or raw recordings.
   Capture the preference/threshold per transition; defer changes to the next transition. Repeated
-  Play, navigation and reconnection do not rearm. Stop/Mute are immediate and sleep fade remains
+  Play and navigation do not rearm the shared envelope. A reconnecting physical output gets
+  its own gentle ramp while already-connected outputs continue unaffected. Stop/Mute are immediate and sleep fade remains
   an independent cap/deadline. Auto increase waits for the envelope to finish.
 - Recent files: up to 20 persistent references/aliases, phone open/forget/clear controls, watch
   selection loaded stopped, position, Play/Pause and supported +/- ten-second seeking. Successful
@@ -54,10 +55,30 @@ versioning, signing and distribution.
   Phone control is Watch activity display and appears only while paired-watch control is enabled.
   Watch control is below Activity/Player lists after blank space. Temporary disclosure ends on
   page departure/background/disconnect; Always Show persists. Default and ambiguous legacy
-  settings are Discreet. Stale/offline watches hide cached names until fresh status.
+  settings are Discreet. Temporary names stay stable through brief polling delays; a bounded 15-second display lease,
+  explicit hiding, backgrounding and real disconnects redact them. Command freshness remains
+  three seconds. Always Show persists; a cancelled swipe does not change the phone view.
 - Automatic catalogue refresh and complete-list loading, with transparent byte-bounded chunking
   and explicit Retry on failure. Clearer Stop in: timer wording, larger headings, interwoven
   link drawing, aligned phone timer button, updated illustrated guides and prompted installer.
+
+- Stable last-confirmed watch rendering with background status updates, cached complete lists,
+  atomic catalogue replacement and retained per-page scroll positions. Discreet changes no longer
+  jump to the top. Old-view responses cannot restore hidden names; delayed catalogues cannot
+  roll back newer status. Unsafe controls remain disabled without fresh authorization. No
+  queued power changes or automatic mutation retries occur after reconnecting.
+- Power-page Bluetooth Connect/Disconnect for each output already configured on the phone.
+  Generic numbered devices follow the phone output order; no Bluetooth addresses are sent.
+  First connection and permission setup remain on the phone. Connections run asynchronously,
+  target the remembered device and never start playback. Disconnect can cancel a pending attempt.
+- Matching theme-aware phone moon idle/active colors, the same moon on the watch timer page,
+  and a phone dialog with explanation above Stop in: and its adjacent minute choices.
+- Beginner installation instructions with illustrated Windows and Wear Installer 2 routes.
+  Double-click launcher/menu, existing-ADB detection, optional verified Google Platform Tools
+  setup with remembered path, distinct pairing/connection ports and physical-device alias
+  deduplication. No administrator access, global PATH edits or extra runtime companion required.
+  The ordinary Howl phone APK installation remains available; optional helper publishing uses
+  actual APK identities, versions, certificates and checksums to generate coherent artifacts.
 
 ## Integration, dependencies and behavioral changes
 
@@ -92,13 +113,15 @@ versioning, signing and distribution.
 
 ## Verification and limits
 
-Recorded on the clean source: 96 JVM tests pass; phone/watch debug APKs build independently.
-The corresponding development validation has 138 JVM tests, 29 distinct watch UI checks (including large-font/round-screen
-visibility and progress layout), fourteen phone-adapter tests and three phone UI tests including an actual minute
-countdown, phone swap semantics and playback-clock reporting, and ten Windows PowerShell 5.1 installer
-checks (nine fake-ADB scenarios plus default-manifest lookup from another working folder). Emulator tests configure
-no output devices. Lint has no errors; existing phone warnings are recorded separately. The
-Aikido scanner is unavailable, so no external security scan is claimed.
+Recorded on the clean source: 106 JVM tests pass; the corresponding private validation has
+148 JVM tests. Both phone/watch pairs build, with no lint errors. The final private APKs pass 33 round-watch UI checks and 19 phone integration/UI checks,
+including actual timer expiry and start/resume/unmute. Emulator tests use no configured physical
+output devices. Cold instrumentation launches needed retries after emulator process-attach
+timeouts; successful runs found and corrected UI gating, large-text layout and page-return
+scroll issues. The complete final watch and phone suites then passed. Sixteen isolated PowerShell installer cases and ten isolated ADB
+setup cases pass, including alias deduplication, licence cancellation, verified download/cache
+reuse and malformed archive/metadata rejection. These simulations use no physical devices.
+The external Aikido scanner is unavailable; no external security scan is claimed.
 
 Physical acceptance of this new build on the paired watch/phone/output setup is still required,
 including limits, source routing, screen lock, timers, display policy, probability persistence,
@@ -122,6 +145,7 @@ app/src/androidTest/java/com/example/howl/PhoneControllerTest.kt
 app/src/androidTest/java/com/example/howl/PhoneTimerUiTest.kt
 app/src/main/AndroidManifest.xml
 app/src/main/java/com/example/howl/ActivityHost.kt
+app/src/main/java/com/example/howl/BluetoothHandler.kt
 app/src/main/java/com/example/howl/ControllerLocal.kt
 app/src/main/java/com/example/howl/ControllerPhoneUi.kt
 app/src/main/java/com/example/howl/GentleStart.kt
@@ -137,6 +161,7 @@ app/src/main/java/com/example/howl/RecentFileBook.kt
 app/src/main/java/com/example/howl/Settings.kt
 app/src/main/java/com/example/howl/WatchControl.kt
 app/src/main/java/com/example/howl/WatchDisplay.kt
+app/src/main/java/com/example/howl/WatchOutputs.kt
 app/src/main/java/com/example/howl/WatchPlaybackPolicy.kt
 app/src/main/res/drawable/sleep_fade.xml
 app/src/main/res/values/wear.xml
@@ -163,9 +188,11 @@ controller-core/src/test/java/dev/control/contract/ControlEngineTest.kt
 controller-core/src/test/java/dev/control/contract/ControllerClientTest.kt
 controller-core/src/test/java/dev/control/contract/DeadlineTimerTest.kt
 controller-core/src/test/java/dev/control/contract/ExtendedControlTest.kt
+controller-core/src/test/java/dev/control/contract/OutputConnectionTest.kt
 controller-core/src/test/java/dev/control/contract/PlaybackControlsTest.kt
 controller-core/src/test/java/dev/control/contract/PlaybackProgressTest.kt
 controller-core/src/test/java/dev/control/contract/SleepFadeTest.kt
+controller-core/src/test/java/dev/control/contract/StableFeedbackTest.kt
 controller-core/src/test/java/dev/control/contract/StartFadeTest.kt
 controller-core/src/test/java/dev/control/contract/WatchOptionsTest.kt
 docs/controller-interface.md
@@ -173,15 +200,20 @@ docs/images/watch-pages.svg
 docs/images/watch-phone-settings.svg
 docs/images/watch-setup.svg
 docs/images/watch-terminal.svg
+docs/images/watch-wear-installer.svg
 docs/watch-contribution-changes.md
 docs/watch-controller.md
 docs/watch-installation.md
+docs/watch-release.md
 gradle/libs.versions.toml
 readme.md
 settings.gradle.kts
+tools/Build-ControllerPackage.ps1
 tools/Build-InstallGuide.ps1
 tools/Install-Controller.ps1
+tools/Start-Installer.cmd
 tools/tests/test_installer.py
+tools/tests/test_setup.py
 wear/.gitignore
 wear/build.gradle.kts
 wear/src/androidTest/java/dev/control/watch/ControlScreenTest.kt
@@ -191,8 +223,10 @@ wear/src/main/java/dev/control/watch/ControlActivity.kt
 wear/src/main/java/dev/control/watch/ControlViewModel.kt
 wear/src/main/java/dev/control/watch/ControllerPages.kt
 wear/src/main/java/dev/control/watch/WatchPreferences.kt
+wear/src/main/res/drawable/ic_bluetooth.xml
 wear/src/main/res/drawable/ic_control.xml
 wear/src/main/res/drawable/ic_swap.xml
+wear/src/main/res/drawable/sleep_fade.xml
 wear/src/main/res/values/strings.xml
 wear/src/main/res/xml/backup_rules.xml
 wear/src/main/res/xml/data_extraction_rules.xml

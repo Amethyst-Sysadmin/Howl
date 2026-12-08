@@ -64,7 +64,7 @@ class WatchOptionsTest {
     @Test fun leaseExpiryAndSessionCloseClearTemporaryDisclosure() {
         val opened = open()
         handle(request(Command.DISPLAY_MODE, opened.grant, DisplayMode.TEMPORARY))
-        host.now += ControlProtocol.FRESH_MS
+        host.now += ControlProtocol.DISPLAY_LEASE_MS
         assertFalse(host.policy.showsNames())
         assertEquals(DisplayMode.DISCREET, host.policy.status().mode)
         val fresh = handle(request(Command.STATUS))
@@ -147,9 +147,9 @@ class WatchOptionsTest {
         assertNull(client.status?.appName)
         val latest = client.poll()
         client.receive(ControlResponse(latest.id, session = latest.session, revision = 3, grant = "g",
-            status = host.status().copy(appName = "Private")))
+            status = host.status().copy(appName = "Private", display = DisplayStatus(DisplayMode.ALWAYS, true))))
         assertEquals("Private", client.status!!.appName)
-        host.now += ControlProtocol.FRESH_MS
+        host.now += ControlProtocol.DISPLAY_LEASE_MS
         client.tick()
         assertNull(client.status!!.appName)
         assertTrue(client.catalogs.isEmpty())

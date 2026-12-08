@@ -20,7 +20,15 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
     private var page = -1
     private var view = ""
     private var viewRevision = 0L
+    private var displaySampledAt: Long? = null
+    private val catalogRevisions = mutableMapOf<String, Long>()
+    private val catalogBuffers = mutableMapOf<String, CatalogPage>()
+    private val bufferRevisions = mutableMapOf<String, Long>()
+    var roundTripMillis: Long? = null; private set
     val fresh: Boolean get() = sampledAt?.let { clock() - it < ControlProtocol.FRESH_MS } == true
+    val authorized: Boolean get() = fresh && grant.isNotEmpty() && pending == null
+    val namesVisible: Boolean get() = displaySampledAt?.let { clock() - it < ControlProtocol.DISPLAY_LEASE_MS } == true &&
+        status?.display?.mode != DisplayMode.DISCREET
     val connectedSession: Boolean get() = session.isNotEmpty() && revision >= 0
 
     fun disconnect(message: String = "Disconnected") {
@@ -32,6 +40,11 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
         linked = false
         sent.clear()
         catalogs.clear()
+        catalogRevisions.clear()
+        catalogBuffers.clear()
+        bufferRevisions.clear()
+        displaySampledAt = null
+        roundTripMillis = null
         catalogErrors.clear()
         // Clear opt-in names too: stale cached names must not survive a revoked privacy setting.
         status = null
@@ -49,24 +62,40 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
         return request(if (revision < 0) Command.OPEN else Command.STATUS)
     }
 
-    fun setLinked(value: Boolean) { if (fresh) linked = value }
+    /** Coalesce background refreshes without delaying local navigation or queueing mutations. */
+    fun pollIfIdle(): ControlRequest? {
+        tick()
+        return if (sent.values.any { it.first.command in listOf(Command.OPEN, Command.STATUS) }) null else poll()
+    }
+
+    fun catalogOffset(kind: String): Int? = when {
+        kind in catalogErrors -> null
+        catalogRevisions[kind] != status?.catalogRevision ->
+            if (bufferRevisions[kind] == status?.catalogRevision) catalogBuffers[kind]?.nextOffset ?: 0 else 0
+        else -> null
+    }
+    fun catalogCurrent(kind: String): Boolean = catalogRevisions[kind] == status?.catalogRevision
+
+    fun setLinked(value: Boolean) { linked = value }
     /** Restore a local preference only. This never authorizes or transmits a mutation. */
     fun restoreLinkedPreference(value: Boolean) { linked = value }
     fun closeRequest(): ControlRequest? = if (connectedSession) request(Command.CLOSE) else null
 
-    fun showPage(value: Int) {
+    fun showPage(value: Int): Boolean {
         require(value in -1..4)
-        if (page == value && view.isNotEmpty()) return
+        if (page == value && view.isNotEmpty()) return false
         page = value
         view = token()
         viewRevision++
-        catalogs.clear()
         catalogErrors.clear()
-        status = status?.copy(appName = null, activityName = null)
-        sampledAt = null
+        catalogBuffers.clear()
+        bufferRevisions.clear()
+        // Keep display values and rows mounted. Old-view authorizations/responses remain invalid.
+        if (status?.display?.mode != DisplayMode.ALWAYS) redactNames()
         grant = ""
         pending = null
         sent.clear()
+        return true
     }
 
     fun adjust(channel: Int, direction: Int): ControlRequest? = mutate(Command.ADJUST,
@@ -102,8 +131,9 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
                        value: Boolean? = null): ControlRequest? {
         tick()
         val safety = (command == Command.MUTE && value == true) ||
-                     (command == Command.PLAYBACK && value == false)
-        if (!connectedSession || (!safety && (!fresh || pending != null))) return null
+                     (command == Command.PLAYBACK && value == false) ||
+                     (command == Command.OUTPUT_CONNECTION && value == false)
+        if (!connectedSession || (!safety && !authorized)) return null
         if (!safety && clock() - lastTap < 300) return null
         if (command == Command.PLAYBACK && value == true && status?.ready != true) return null
         lastTap = clock()
@@ -129,7 +159,8 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
     }
 
     fun tick() {
-        val expired = sent.filterValues { clock() - it.second >= ControlProtocol.FRESH_MS }.keys
+        val expired = sent.filterValues { clock() - it.second >=
+            if (it.first.command == Command.CATALOG) ControlProtocol.DISPLAY_LEASE_MS else ControlProtocol.FRESH_MS }.keys
         if (pending in expired) {
             pending = null
             sampledAt = null
@@ -139,10 +170,16 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
         expired.forEach { id ->
             sent.remove(id)?.first?.takeIf { it.command == Command.CATALOG }?.let { catalogErrors += it.target }
         }
-        if (!fresh) {
-            status = status?.copy(appName = null, activityName = null)
-            catalogs.clear()
-        }
+        if (!namesVisible) redactNames()
+    }
+
+    private fun redactNames() {
+        status = status?.let { if (it.appName == null && it.activityName == null) it else it.copy(appName = null, activityName = null) }
+        catalogs.replaceAll { kind, page -> if (page.items.none { it.name != null }) page
+            else {
+                catalogRevisions.remove(kind)
+                page.copy(items = page.items.map { it.copy(name = null) })
+            } }
     }
 
     fun receive(response: ControlResponse) {
@@ -167,17 +204,40 @@ class ControllerClient(private val clock: () -> Long, private val token: () -> S
             }
         }
         if (request.command == Command.CATALOG && response.error != null) catalogErrors += request.target
-        if (response.revision <= revision || response.status == null || sentAt < minimumSampleTime) return
-        revision = response.revision
-        if (status?.catalogRevision != response.status.catalogRevision) catalogs.clear()
-        status = response.status
-        response.catalog?.let { page ->
-            val previous = catalogs[page.kind]
-            catalogs[page.kind] = if (request.offset > 0 && previous != null)
-                page.copy(items = (previous.items + page.items).distinctBy { it.id }) else page
+        if (response.status == null || sentAt < minimumSampleTime) return
+        val newer = response.revision > revision
+        // A small status reply can overtake a larger catalogue envelope. Accept matching list
+        // contents without rolling back newer phone values or reusing its older authorization.
+        if (!newer && !(request.command == Command.CATALOG && response.catalog != null &&
+                    response.status.catalogRevision == status?.catalogRevision)) return
+        if (newer) {
+            revision = response.revision
+            status = response.status
+            displaySampledAt = sentAt
+            roundTripMillis = (clock() - sentAt).coerceAtLeast(0)
+            if (!namesVisible) redactNames()
         }
-        grant = response.grant
-        sampledAt = sentAt
-        if (request.command == Command.OPEN) notice = "Connected"
+        response.catalog?.let { page ->
+            val previous = catalogBuffers[page.kind]
+            val sameRevision = bufferRevisions[page.kind] == response.status.catalogRevision
+            if (request.offset == 0 || (previous != null && sameRevision)) {
+                val combined = if (request.offset > 0 && previous != null)
+                    page.copy(items = (previous.items + page.items).distinctBy { it.id }) else page
+                if (page.nextOffset == null) {
+                    catalogs[page.kind] = if (namesVisible) combined else combined.copy(items = combined.items.map { it.copy(name = null) })
+                    catalogRevisions[page.kind] = response.status.catalogRevision
+                    catalogBuffers.remove(page.kind)
+                    bufferRevisions.remove(page.kind)
+                } else {
+                    catalogBuffers[page.kind] = combined
+                    bufferRevisions[page.kind] = response.status.catalogRevision
+                }
+            }
+        }
+        if (newer) {
+            grant = response.grant
+            sampledAt = sentAt
+            if (request.command == Command.OPEN) notice = "Connected"
+        }
     }
 }

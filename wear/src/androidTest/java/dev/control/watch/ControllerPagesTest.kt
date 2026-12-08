@@ -23,6 +23,8 @@ class ControllerPagesTest {
     private val commands = mutableListOf<Command>()
     private val pageVisits = mutableListOf<Int>()
     private val swaps = mutableListOf<Boolean?>()
+    private val outputChanges = mutableListOf<Pair<String, Boolean>>()
+    private var changeFreshness: (Boolean) -> Unit = {}
     private val status = ControlStatus(ChannelStatus(200, 200, 1), ChannelStatus(30, 80, 1),
         muted = true, playing = true, ready = true, source = "activity", seekable = true,
         activityId = "opaque", sleep = SleepStatus(), generator = GeneratorStatus(0.5, 1.0, true),
@@ -30,23 +32,35 @@ class ControllerPagesTest {
             Features.TIMER, Features.FILES, Features.SEEK, Features.GENERATOR, Features.DISPLAY,
             Features.ACTIVITY_PROBABILITY, Features.SWAP), activityProbability = 50,
         display = DisplayStatus(temporaryAvailable = true), swapped = false)
-    private fun render(value: ControlStatus = status, fresh: Boolean = true, large: Boolean = false) {
+    private fun render(value: ControlStatus = status, fresh: Boolean = true, large: Boolean = false, catalogueSize: Int = 1) {
         compose.setContent {
             val density = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(density.density, if (large) 1.3f else 1f)) {
                 MaterialTheme {
                     val live = remember { mutableStateOf(value) }
+                    val feedbackFresh = remember { mutableStateOf(fresh) }
+                    changeFreshness = { feedbackFresh.value = it }
                     val progressMode = remember { mutableStateOf(ProgressMode.ELAPSED) }
-                    ControllerPages(WatchUiState(live.value, true, fresh, linked = true, message = "Connected",
-                        catalogs = mapOf("activities" to CatalogPage("activities", listOf(CatalogItem("opaque", "Activity 1"))),
-                            "files" to CatalogPage("files", listOf(CatalogItem("file", "File 1")))), progressMode = progressMode.value),
+                    ControllerPages(WatchUiState(live.value, true, feedbackFresh.value, linked = true,
+                        message = if (feedbackFresh.value) "Connected" else "Updating",
+                        catalogs = mapOf("activities" to CatalogPage("activities", (1..catalogueSize).map {
+                            CatalogItem(if (it == 1) "opaque" else "opaque-$it", "Activity $it",
+                                if (live.value.display?.mode != DisplayMode.DISCREET) "Pattern $it" else null) }),
+                            "files" to CatalogPage("files", listOf(CatalogItem("file", "File 1")))), progressMode = progressMode.value,
+                        namesVisible = fresh),
                         { _, _ -> commands += Command.ADJUST }, {}, { commands += Command.MUTE },
                         { commands += Command.PLAYBACK }, { commands += Command.PLAYBACK }, { pageVisits += it }, { _, _ -> },
-                        { command, _, _, newValue, _, _, _ ->
+                        { command, _, item, newValue, _, _, _ ->
                             commands += command
                             if (command == Command.SWAP_CHANNELS) {
                                 swaps += newValue
                                 live.value = live.value.copy(swapped = newValue)
+                            }
+                            if (command == Command.OUTPUT_CONNECTION) {
+                                outputChanges += item to requireNotNull(newValue)
+                                live.value = live.value.copy(outputs = live.value.outputs.map {
+                                    if (it.id == item) it.copy(state = if (newValue) "connected" else "disconnected") else it
+                                })
                             }
                         },
                         { command, percent, mode ->
@@ -88,6 +102,7 @@ class ControllerPagesTest {
         repeat(4) { next() }
         compose.onNodeWithText("Sleep timer  5/5").assertIsDisplayed()
         compose.onNodeWithText("Fading 0:05").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Sleep timer active").assertIsDisplayed()
         compose.onNodeWithContentDescription("Stop").assertIsDisplayed()
         compose.runOnIdle { assertTrue(commands.isEmpty()) }
     }
@@ -139,7 +154,7 @@ class ControllerPagesTest {
         }
         for (label in listOf("Increase A", "Decrease A", "Increase B", "Decrease B", "Unlink channels", "Unmute", "Swap channels", "Stop")) {
             val target = compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot
-            assertTrue("$label retains a 48dp target", target.width >= 96 && target.height >= 96)
+            assertTrue("$label retains a 48dp target: $target", target.width >= 96 && target.height >= 96)
         }
         screenshot("pages-power-large.png")
     }
@@ -306,6 +321,59 @@ class ControllerPagesTest {
         repeat(2) { next() }
         compose.onNodeWithTag("playback-seek").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Faster playback").performScrollTo().assertIsNotEnabled()
+    }
+    @Test fun discreetFooterRetainsItsPositionThroughModeChangesBackgroundUpdatesAndPageReturn() {
+        render(catalogueSize = 20); next()
+        val hidden = "Discreet, names hidden. Show names temporarily"
+        val temporary = "Names temporarily shown. Always show names"
+        val always = "Always Show, locked. Hide names"
+        val footer = compose.onNodeWithContentDescription(hidden).performScrollTo()
+        val top = footer.fetchSemanticsNode().boundsInRoot.top
+        footer.performClick()
+        compose.onNodeWithContentDescription(temporary).assertIsDisplayed()
+        compose.runOnIdle { changeFreshness(false) }
+        compose.onNodeWithText("Pattern 20").assertExists()
+        compose.onNodeWithText("Activity 20").assertDoesNotExist()
+        assertEquals(top, compose.onNodeWithContentDescription(temporary).fetchSemanticsNode().boundsInRoot.top, 1f)
+        compose.runOnIdle { changeFreshness(true) }
+        compose.onNodeWithContentDescription(temporary).performClick()
+        compose.onNodeWithContentDescription(always).assertIsDisplayed()
+        next()
+        compose.onNodeWithTag("pages").performTouchInput { swipeRight(startX = width * .2f) }
+        compose.waitForIdle()
+        compose.onNodeWithText("Activity  2/5").assertIsDisplayed()
+        compose.onNodeWithContentDescription(always).assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription(hidden).assertIsDisplayed()
+        assertEquals(top, compose.onNodeWithContentDescription(hidden).fetchSemanticsNode().boundsInRoot.top, 1f)
+        screenshot("pages-discreet-stable.png")
+    }
+    @Test fun backgroundRefreshKeepsPageTitleAndBrowsingWhileUnsafeActionsWait() {
+        render()
+        compose.runOnIdle { changeFreshness(false) }
+        compose.onNodeWithText("Power  1/5").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Increase A").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Stop").assertIsEnabled()
+        next()
+        compose.onNodeWithText("Activity  2/5").assertIsDisplayed()
+        compose.onNodeWithText("✓ Activity 1").assertExists()
+    }
+    @Test fun outputButtonsTargetTheChosenConfiguredDeviceWithoutStartingPlayback() {
+        render(value = status.copy(capabilities = status.capabilities + Features.OUTPUTS,
+            outputs = listOf(OutputConnectionStatus("first", "Device 1", "disconnected", true),
+                OutputConnectionStatus("second", "Device 2", "disconnected", true))))
+        compose.onAllNodesWithText("Connect").onLast().performScrollTo().performClick()
+        compose.onNodeWithText("Disconnect").performClick()
+        compose.runOnIdle {
+            assertEquals(listOf("second" to true, "second" to false), outputChanges)
+            assertEquals(listOf(Command.OUTPUT_CONNECTION, Command.OUTPUT_CONNECTION), commands)
+        }
+        screenshot("pages-output-connection.png")
+    }
+    @Test fun deviceDisconnectRemainsAvailableWithOldFeedback() {
+        render(fresh = false, value = status.copy(capabilities = status.capabilities + Features.OUTPUTS,
+            outputs = listOf(OutputConnectionStatus("first", "Device 1", "connected"))))
+        compose.onNodeWithText("Disconnect").performScrollTo().assertIsEnabled().performClick()
+        compose.runOnIdle { assertEquals(listOf("first" to false), outputChanges) }
     }
     private fun screenshot(name: String) {
         compose.mainClock.advanceTimeBy(1_000)

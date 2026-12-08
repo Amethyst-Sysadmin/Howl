@@ -18,7 +18,7 @@ class DisplayPolicy(private val clock: () -> Long, saved: DisplayMode = DisplayM
             if (temporary) { temporary = false; revision++ }
             view = id
         }
-        until = clock() + ControlProtocol.FRESH_MS
+        until = clock() + ControlProtocol.DISPLAY_LEASE_MS
     }
     fun close() {
         if (temporary) { temporary = false; revision++ }

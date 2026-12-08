@@ -250,6 +250,16 @@ class PhoneControllerTest {
             assertEquals(false, HowlControlHost.status().swapped)
         }
     }
+    @Test fun watchOutputControlCannotSelectAnUnconfiguredDeviceOrStartPlayback() {
+        main {
+            Player.stopPlayer()
+            assertTrue(HowlControlHost.status().outputs.isEmpty())
+            assertTrue(dev.control.contract.Features.OUTPUTS in HowlControlHost.status().capabilities)
+            try { HowlControlHost.outputConnection("unconfigured-device", true); fail("Unknown output accepted") }
+            catch (_: IllegalArgumentException) { }
+            assertFalse(Player.playerState.value.isPlaying)
+        }
+    }
     @Test fun progressReportsActualClockSpeedAndDisablesInterpolationForRecordingClock() {
         main {
             Player.stopPlayer()

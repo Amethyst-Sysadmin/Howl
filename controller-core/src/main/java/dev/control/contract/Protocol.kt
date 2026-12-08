@@ -10,6 +10,8 @@ object ControlProtocol {
     const val RESPONSE_PATH = "/control/v1/response"
     const val CAPABILITY = "control_host_v1"
     const val FRESH_MS = 3_000L
+    // Display continuity is separate from the short, single-use command authorization.
+    const val DISPLAY_LEASE_MS = 15_000L
     const val MAX_BYTES = 8_192
     val json = Json { ignoreUnknownKeys = true }
 }
@@ -19,7 +21,8 @@ enum class Command {
     OPEN, STATUS, ADJUST, MUTE, PLAYBACK, CLOSE,
     CATALOG, SELECT_ACTIVITY, RESTART_ACTIVITY, SOURCE_PLAYBACK, SLEEP_TIMER,
     LOAD_FILE, SEEK, GENERATOR_RANDOM, GENERATOR_AUTO, GENERATOR_SPEED,
-    ACTIVITY_PROBABILITY, DISPLAY_MODE, SWAP_CHANNELS, AUTO_INCREASE, SEEK_POSITION, PLAYBACK_SPEED
+    ACTIVITY_PROBABILITY, DISPLAY_MODE, SWAP_CHANNELS, AUTO_INCREASE, SEEK_POSITION, PLAYBACK_SPEED,
+    OUTPUT_CONNECTION
 }
 
 object Features {
@@ -32,6 +35,7 @@ object Features {
     const val DISPLAY = "display_mode"
     const val TRANSPORT = "playback_controls"
     const val SWAP = "swap_channels"
+    const val OUTPUTS = "output_connection"
     fun required(command: Command): String? = when (command) {
         Command.SELECT_ACTIVITY, Command.RESTART_ACTIVITY -> ACTIVITIES
         Command.SLEEP_TIMER -> TIMER
@@ -42,6 +46,7 @@ object Features {
         Command.DISPLAY_MODE -> DISPLAY
         Command.AUTO_INCREASE, Command.SEEK_POSITION, Command.PLAYBACK_SPEED -> TRANSPORT
         Command.SWAP_CHANNELS -> SWAP
+        Command.OUTPUT_CONNECTION -> OUTPUTS
         else -> null
     }
 }
@@ -98,7 +103,16 @@ data class ControlStatus(
     val playbackRate: Double? = null,
     val sourceToken: String? = null,
     val playbackSpeedPercent: Int? = null,
+    val outputs: List<OutputConnectionStatus> = emptyList(),
 )
+
+@Serializable
+data class OutputConnectionStatus(val id: String, val label: String, val state: String,
+                                  val canConnect: Boolean = false, val batteryPercent: Int? = null,
+                                  val error: String? = null)
+
+/** Explicit desired state for an already configured output; never a toggle or discovery API. */
+interface OutputConnectionHost { fun outputConnection(id: String, connected: Boolean) }
 
 interface PlaybackControlsHost {
     fun autoIncrease(value: Boolean)

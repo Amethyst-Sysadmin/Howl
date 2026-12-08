@@ -93,12 +93,12 @@ class BluetoothHandler(
         _connectionState.value = state
     }
 
-    suspend fun scanAndConnect(): Result<Unit> = operationMutex.withLock {
+    suspend fun scanAndConnect(rememberedOnly: Boolean = false): Result<Unit> = operationMutex.withLock {
         try {
             updateState(ConnectionStatus.Scanning)
 
             val scannedDevice = withTimeoutOrNull(SCAN_TIMEOUT) {
-                scanForDevice()
+                scanForDevice(rememberedOnly)
             } ?: run {
                 val message = "Scan timed out, no $friendlyName found."
                 HLog.w(TAG, message)
@@ -376,7 +376,7 @@ class BluetoothHandler(
 
     // --- INTERNAL BLE SUSPEND WRAPPERS ---
 
-    private suspend fun scanForDevice(): BluetoothDevice? = suspendCancellableCoroutine { cont ->
+    private suspend fun scanForDevice(rememberedOnly: Boolean): BluetoothDevice? = suspendCancellableCoroutine { cont ->
         HLog.d(TAG, "Starting Bluetooth scan for $friendlyName.")
         val scanner = bluetoothAdapter?.bluetoothLeScanner
         val seenAddresses = mutableSetOf<String>()
@@ -404,7 +404,7 @@ class BluetoothHandler(
                 val isNameMatch = advertisedName == deviceName
                 val isRememberedMatch =
                     !rememberedAddress.isNullOrBlank() && address == rememberedAddress
-                if (isNameMatch || isRememberedMatch) {
+                if (if (rememberedOnly) isRememberedMatch else isNameMatch || isRememberedMatch) {
                     scanner.stopScan(this)
                     HLog.d(TAG, "Scan found $friendlyName device.")
                     if (cont.isActive) cont.resumeWith(Result.success(result.device))

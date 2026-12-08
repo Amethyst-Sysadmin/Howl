@@ -1,13 +1,21 @@
 #requires -Version 7.0
 param(
     [string]$SourcePath = (Join-Path $PSScriptRoot '../docs/watch-installation.md'),
-    [string]$OutputPath = (Join-Path $PSScriptRoot '../docs/watch-installation.html')
+    [string]$OutputPath = (Join-Path $PSScriptRoot '../docs/watch-installation.html'),
+    [string]$PhoneFileName = '',
+    [string]$WatchFileName = ''
 )
 # Contributor packaging tool; end users need only the generated HTML and the PS 5.1 installer.
 $ErrorActionPreference = 'Stop'
 $source = (Resolve-Path -LiteralPath $SourcePath).Path
 $sourceFolder = Split-Path -Parent $source
-$body = (ConvertFrom-Markdown -LiteralPath $source).Html
+$markdown = Get-Content -LiteralPath $source -Raw
+foreach ($name in @($PhoneFileName,$WatchFileName)) {
+    if ($name -and $name -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*\.apk$') { throw 'Expected a plain APK filename.' }
+}
+if ($PhoneFileName) { $markdown = $markdown.Replace('howl.apk',$PhoneFileName) }
+if ($WatchFileName) { $markdown = $markdown.Replace('howl-watch.apk',$WatchFileName) }
+$body = (ConvertFrom-Markdown -InputObject $markdown).Html
 $body = [regex]::Replace($body, 'src="([^"]+)"', [Text.RegularExpressions.MatchEvaluator]{
     param($match)
     $relative = $match.Groups[1].Value

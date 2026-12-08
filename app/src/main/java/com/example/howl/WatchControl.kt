@@ -23,7 +23,7 @@ object WatchControl {
     )
 }
 
-object HowlControlHost : ExtendedControlHost, WatchOptionsHost, ChannelSwapHost, PlaybackControlsHost {
+object HowlControlHost : ExtendedControlHost, WatchOptionsHost, ChannelSwapHost, PlaybackControlsHost, OutputConnectionHost {
     private var tokenSource: PulseSource? = null
     private var fileToken: String? = null
     private fun currentFileToken(): String? {
@@ -34,6 +34,7 @@ object HowlControlHost : ExtendedControlHost, WatchOptionsHost, ChannelSwapHost,
         }
         return fileToken
     }
+    override fun outputConnection(id: String, connected: Boolean) = WatchOutputs.set(id, connected)
     override fun autoIncrease(value: Boolean) = MainOptions.setAutoIncreasePower(value)
     override fun seekPosition(sourceToken: String, permille: Int) {
         require(sourceToken == currentFileToken() && permille in 0..1000)
@@ -80,7 +81,7 @@ object HowlControlHost : ExtendedControlHost, WatchOptionsHost, ChannelSwapHost,
                 ActivityHost.currentActivity.value.type.displayName else null,
             capabilities = listOf("adjust", "linked", "mute", "playback", Features.ACTIVITIES,
                 Features.TIMER, Features.FILES, Features.SEEK, Features.GENERATOR,
-                Features.DISPLAY, Features.ACTIVITY_PROBABILITY, Features.SWAP, Features.TRANSPORT),
+                Features.DISPLAY, Features.ACTIVITY_PROBABILITY, Features.SWAP, Features.TRANSPORT, Features.OUTPUTS),
             source = when (source) { ActivityHost -> "activity"; Generator -> "generator"
                 is HWLPulseSource, is FunscriptPulseSource -> "file"; else -> "other" },
             durationSeconds = source?.duration,
@@ -89,6 +90,7 @@ object HowlControlHost : ExtendedControlHost, WatchOptionsHost, ChannelSwapHost,
             generator = GeneratorStatus(generator.channelAInfo.speed, generator.channelBInfo.speed,
                 Prefs.generatorAutoChange.value, Generator.SPEED_RANGE.start, Generator.SPEED_RANGE.endInclusive),
             sleep = sleep,
+            outputs = WatchOutputs.status(),
             display = display,
             activityProbability = kotlin.math.round(Prefs.activityChangeProbability.value * 100).toInt().coerceIn(0, 100),
             catalogRevision = RecentFiles.changes.value.toLong() * 1_000_000L + WatchDisplay.epoch,
@@ -185,9 +187,11 @@ class WatchControlService : WearableListenerService() {
         scope.launch {
             // All commands and acknowledgements are ordered on the same application thread.
             val response = WatchControl.engine.handle(event.sourceNodeId, request)
+            val payload = withContext(Dispatchers.Default) {
+                ControlProtocol.json.encodeToString(response).encodeToByteArray()
+            }
             Wearable.getMessageClient(this@WatchControlService).sendMessage(
-                event.sourceNodeId, ControlProtocol.RESPONSE_PATH,
-                ControlProtocol.json.encodeToString(response).encodeToByteArray(),
+                event.sourceNodeId, ControlProtocol.RESPONSE_PATH, payload,
             )
         }
     }

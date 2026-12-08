@@ -53,13 +53,13 @@ Status may add `activityProbability` (integer hundredths), `display` (mode and
 `temporaryAvailable`) and `catalogRevision`. Refresh catalogues when their revision changes.
 Requests include `page` (-1 when no page is visible, otherwise 0..4), a random `view` token and
 monotonically increasing `viewRevision`. Change the token/revision on every page transition,
-including leaving the visible UI, and include that context in subsequent polls and commands.
+including leaving the visible UI, and include that context in subsequent polls and commands. A watch pager changes the view only when a different page settles, not on every touch or cancelled swipe.
 Hosts implementing `WatchOptionsHost` reject previous-view packets and close the presentation
 lease on session closure/revocation. Clients reject previous-view responses and clear descriptive
-labels on staleness or page transition; adjacent/in-transition pages must not expose cached names.
+labels on explicit hiding, real disconnect or display-lease expiry; temporary names are masked in transit, while explicitly selected ALWAYS names may remain visible.
 
 The phone persists DISCREET or ALWAYS; TEMPORARY exists only for the current connected watch
-page. Its lease expires without a heartbeat within three seconds. Leaving the page, backgrounding,
+page. Its display lease expires without a heartbeat within fifteen seconds. Leaving the page, backgrounding,
 disconnect or phone-process death returns temporary disclosure to DISCREET. ALWAYS remains saved
 but labels are sent only for an active page. The phone can set the same policy; showing its
 settings row is conditional on paired-watch control being enabled. Retired name switches do not
@@ -170,3 +170,21 @@ SleepStatus adds optional fading=false for compatibility. The phone owns the fin
 smoothstep amplitude envelope and original deadline; no watch ticks, power commands or replay
 queue implement the fade. Expiry stops and invalidates old grants. Cancelling/replacing during
 fading also stops and invalidates grants before any gain can return. Power settings stay intact.
+
+## Optional output connection and display continuity
+
+Capability `output_connection` adds `outputs` status entries: opaque `id`, generic `label`,
+`state` (disconnected/scanning/connecting/setting_up/connected), `canConnect`, optional battery
+percentage and a bounded user-facing error. Command `OUTPUT_CONNECTION` uses `item` for that
+configured output handle and `value` for the desired connected state. It never toggles, selects
+an arbitrary device or starts stopped playback. Handles change with output instances/process
+restart; unknown handles are rejected. Disconnect is a priority action that invalidates older
+connect grants; Connect needs ordinary fresh authorization. Old hosts omit the capability.
+
+The three-second command grant is independent of a fifteen-second display/privacy lease. Never
+extend mutation validity because a late response arrived. Keep numeric snapshots and safe list
+rows visible while refreshing. Stage list chunks per catalogue revision and current view, then
+replace atomically. Matching overtaken list envelopes may fill a cache without replacing newer
+status/grants; old-view and old-privacy-revision replies cannot restore disclosure. Explicit hiding,
+disconnect, close and display lease expiry redact names. Temporary disclosure still ends on page
+departure; Always Show is persisted. None of these caches may replay commands on reconnection.

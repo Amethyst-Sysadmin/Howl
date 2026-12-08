@@ -366,6 +366,8 @@ abstract class BluetoothOutput(
         handler.scanAndConnect()
     }
 
+    suspend fun connectRemembered(): Result<Unit> = handler.scanAndConnect(rememberedOnly = true)
+
     override fun disconnect() {
         handler.disconnect()
     }
