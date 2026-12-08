@@ -21,6 +21,9 @@ A pre-built APK file for the latest version can be <a href="https://github.com/A
 
 Additional downloads, including older versions and the Kodi add-on, may be found on the main <a href="https://github.com/Amethyst-Sysadmin/Howl/releases">Releases page</a>.
 
+[Optional watch setup](docs/watch-installation.md): install Control on a paired Wear OS watch.
+The phone APK can still be installed using the method above.
+
 ## Supported devices
 
 The output devices supported by Howl are:
@@ -72,7 +75,8 @@ Howl fully respects your privacy.
 * There is no user tracking.
 * There is no advertising.
 * No registration is required, we do not collect any personal details.
-* Howl runs locally on your Android device, and does not require internet access.
+* Core playback runs locally on your Android device and does not require internet access.
+* Optional paired-watch control uses Wear OS Data Layer, which may route end-to-end encrypted messages through Google servers. See [watch setup and privacy](docs/watch-controller.md) for connection behavior and discreet-name defaults.
 
 ## License
 

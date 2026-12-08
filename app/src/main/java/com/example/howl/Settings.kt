@@ -84,6 +84,7 @@ fun PowerSettingsPanel(
     viewModel: SettingsViewModel,
     modifier: Modifier = Modifier
 ) {
+    val gentleStart by Prefs.powerGentleStart.collectAsStateWithLifecycle()
     val powerLimitA by Prefs.powerLimitA.collectAsStateWithLifecycle()
     val powerLimitB by Prefs.powerLimitB.collectAsStateWithLifecycle()
     val powerStepA by Prefs.powerStepA.collectAsStateWithLifecycle()
@@ -92,6 +93,18 @@ fun PowerSettingsPanel(
     val powerAutoIncrementDelayB by Prefs.powerAutoIncrementDelayB.collectAsStateWithLifecycle()
 
     Column(modifier = modifier) {
+        SwitchWithLabel(
+            label = "Gentle start",
+            checked = gentleStart,
+            onCheckedChange = {
+                Prefs.powerGentleStart.value = it
+                Prefs.powerGentleStart.save()
+            }
+        )
+        Text("Fade in when starting, resuming, or unmuting playback. Takes 1 second up to power 30, " +
+             "or 2 seconds if either channel is higher. Changes apply to the next start or unmute; " +
+             "the sleep timer fade-out is independent.", style = MaterialTheme.typography.bodySmall,
+             modifier = Modifier.padding(bottom = 12.dp))
         SliderWithLabel(
             label = "Power limit A",
             value = powerLimitA.toFloat(),
@@ -278,6 +291,7 @@ fun RemoteAccessSettingsPanel(
 ) {
     val remoteAccess by Prefs.remoteAccess.collectAsStateWithLifecycle()
     val remoteAPIKey by Prefs.remoteAPIKey.collectAsStateWithLifecycle()
+    val watchControl by Prefs.watchControl.collectAsStateWithLifecycle()
 
     val localNetworkPermissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
         arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK)
@@ -286,6 +300,29 @@ fun RemoteAccessSettingsPanel(
     }
 
     Column(modifier = modifier) {
+        SwitchWithLabel(
+            label = "Allow paired watch control",
+            checked = watchControl,
+            onCheckedChange = {
+                Prefs.watchControl.value = it
+                if (!it) WatchOutputs.cancelPending()
+                Prefs.watchControl.save()
+                WatchControl.engine.revoke()
+            }
+        )
+        if (watchControl) WatchDisplayButton()
+        Text("Watch control uses Wear OS services, including an encrypted Google relay when needed. " +
+             "Losing the watch connection leaves phone playback running. Network remote access below is separate.",
+             style = MaterialTheme.typography.bodySmall,
+             modifier = Modifier.padding(bottom = 12.dp))
+        Text("For Play while the phone app is closed or locked, allow unrestricted battery use in Android settings.",
+             style = MaterialTheme.typography.bodySmall)
+        Button(onClick = {
+            HowlApp.context.startActivity(android.content.Intent(
+                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                android.net.Uri.parse("package:" + HowlApp.context.packageName)
+            ).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+        }) { Text("Phone battery settings") }
         SwitchWithLabel(
             label = "Allow remote access",
             checked = remoteAccess,

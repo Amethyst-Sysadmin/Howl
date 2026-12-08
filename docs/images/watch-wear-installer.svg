@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="650" viewBox="0 0 1040 650">
+<rect width="1040" height="650" rx="20" fill="#edf2f7"/>
+<g font-family="sans-serif"><text x="30" y="43" font-size="27" font-weight="700" fill="#192b3b">Install the watch APK from your Android phone</text>
+<text x="30" y="76" font-size="17" fill="#41556d">Wear Installer 2 illustration — menus may vary; use the values on your watch.</text>
+<g fill="#fff" stroke="#c6d4df"><rect x="25" y="100" width="315" height="450" rx="18"/><rect x="362" y="100" width="315" height="450" rx="18"/><rect x="699" y="100" width="315" height="450" rx="18"/></g>
+<g font-size="20" font-weight="700" fill="#192b3b"><text x="45" y="133">1. Download the watch file</text><text x="382" y="133">2. Pair, then connect</text><text x="719" y="133">3. Choose Custom APK</text></g>
+<g fill="#172333"><rect x="45" y="155" width="275" height="325" rx="16"/><rect x="382" y="155" width="275" height="325" rx="16"/><rect x="719" y="155" width="275" height="325" rx="16"/></g>
+<g font-size="18" fill="#fff"><text x="65" y="191">Downloads</text><text x="65" y="240">PHONE APK</text><text x="65" y="287" fill="#7de4d4">WATCH APK  ✓</text>
+<text x="402" y="191">Wear Installer 2</text><text x="402" y="229" font-size="15">IP: 192.0.2.10 (example)</text><text x="402" y="270" font-size="15">Pair with watch → Enable</text><text x="402" y="307" font-size="15">Code + space + pairing port:</text><text x="402" y="337" font-size="20" fill="#7de4d4">123456 41234</text><text x="402" y="383" font-size="15">Back to main watch screen</text><text x="402" y="414" font-size="15">Connection port: 43210</text>
+<text x="739" y="191">Custom APK</text><text x="739" y="237">Choose the WATCH APK</text><text x="739" y="269" font-size="14">from Downloads</text></g>
+<rect x="739" y="300" width="235" height="54" rx="24" fill="#411a7f"/><text x="813" y="335" font-family="sans-serif" font-size="20" fill="#fff">Install</text>
+<text x="739" y="403" font-size="18" fill="#7de4d4">Wait for success</text>
+<g font-size="15" fill="#41556d"><text x="45" y="512">Use the file table in this guide.</text><text x="382" y="512">Pairing and connection ports differ.</text><text x="719" y="512">Then open Control on the watch.</text></g>
+<text x="30" y="588" font-size="18" fill="#192b3b">Same Wi-Fi network • No computer • No additional installer app on the watch</text>
+<text x="30" y="621" font-size="16" fill="#41556d">Turn off watch Wireless debugging and ADB debugging when installation is complete.</text></g></svg>

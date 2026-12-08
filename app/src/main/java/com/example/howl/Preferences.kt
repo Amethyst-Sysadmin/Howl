@@ -216,11 +216,16 @@ object Prefs {
     }
 
     // Player settings
+    val watchControl = register("watch_control", false, BooleanAdapter)
+    val watchShowNames = register("watch_show_names", false, BooleanAdapter)
+    val watchShowFileNames = register("watch_show_file_names", false, BooleanAdapter)
+
     val playerRemoteLatency = register("player_remote_latency", 0.2f, FloatAdapter)
     val playerPlaybackSpeed = register("player_playback_speed", 1.0f, FloatAdapter)
     val playerShowSyncFineTune = register("player_show_sync_fine_tune", false, BooleanAdapter)
 
     // Power related
+    val powerGentleStart = register("power_gentle_start", true, BooleanAdapter)
     val powerLimitA = register("power_limit_a", 70, IntAdapter)
     val powerLimitB = register("power_limit_b", 70, IntAdapter)
     val powerStepA = register("power_step_a", 1, IntAdapter)

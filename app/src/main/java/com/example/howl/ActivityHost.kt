@@ -159,12 +159,14 @@ fun ActivityHostPanel(
     val isPlaying = playerState.isPlaying && playerState.activePulseSource == ActivityHost
     val excludedColor = MaterialTheme.colorScheme.error
     val isCalibration = currentType.displayName.contains("Calibrate")
+    val watchEnabled by Prefs.watchControl.collectAsStateWithLifecycle()
 
     Column(
         modifier = modifier.padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        if (watchEnabled) Text("Watch alias: ${WatchActivities.alias(currentType)}", style = MaterialTheme.typography.bodySmall)
         // First Surface: Controls and Probability
         Surface(
             modifier = Modifier.fillMaxWidth(),

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -44,6 +45,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import dev.control.contract.ChannelStatus
+import dev.control.contract.linkedPowers
 
 data class MainOptionsState (
     val channelAPower: Int = 0,
@@ -73,6 +76,20 @@ object MainOptions {
                 _state.update { it.copy(channelBPower = newPower) }
             }
             else -> {}
+        }
+    }
+
+    fun adjustLinkedPower(channel: Int, direction: Int) {
+        require(channel in 0..1 && direction in listOf(-1, 1))
+        _state.update { current ->
+            val limitA = Prefs.powerLimitA.value
+            val limitB = Prefs.powerLimitB.value
+            val (a, b) = linkedPowers(
+                ChannelStatus(current.channelAPower, limitA, Prefs.powerStepA.value),
+                ChannelStatus(current.channelBPower, limitB, Prefs.powerStepB.value),
+                channel, direction,
+            )
+            current.copy(channelAPower = a.coerceIn(0..limitA), channelBPower = b.coerceIn(0..limitB))
         }
     }
 
@@ -159,6 +176,7 @@ object MainOptions {
     }
 
     fun setGlobalMute(muted: Boolean) {
+        if (!muted && state.value.globalMute && Player.playerState.value.isPlaying) GentleStart.begin()
         _state.update { it.copy(globalMute = muted)}
     }
 
@@ -277,7 +295,7 @@ fun MainOptionsPanel(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
-                    modifier = Modifier.height(toolbarButtonHeight),
+                    modifier = Modifier.weight(1f).height(toolbarButtonHeight),
                     contentPadding = PaddingValues(2.dp),
                     onClick = {
                         viewModel.setAutoIncreasePower(!autoIncreasePower)
@@ -290,7 +308,7 @@ fun MainOptionsPanel(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
-                    modifier = Modifier.height(toolbarButtonHeight),
+                    modifier = Modifier.weight(1f).height(toolbarButtonHeight),
                     contentPadding = PaddingValues(2.dp),
                     onClick = {
                         viewModel.cyclePulseChart()
@@ -303,7 +321,7 @@ fun MainOptionsPanel(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Button(
-                    modifier = Modifier.height(toolbarButtonHeight),
+                    modifier = Modifier.weight(1f).height(toolbarButtonHeight),
                     contentPadding = PaddingValues(2.dp),
                     onClick = {
                         viewModel.setSwapChannels(!swapChannels)
@@ -314,6 +332,8 @@ fun MainOptionsPanel(
                 ) {
                     Icon(painter = painterResource(R.drawable.swap), contentDescription = "Swap channels")
                 }
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(Modifier.weight(1f)) { SleepTimerButton(Modifier.fillMaxWidth()) }
             }
 
             if (pulseChartMode != PulseChartMode.Off) {

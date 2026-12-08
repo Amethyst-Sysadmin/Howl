@@ -154,10 +154,13 @@ object Player {
     }
 
     fun startPlayer(from: Double? = null) {
+        if (SleepTimer.expireIfDue()) return
         val playerState = playerState.value
         val playFrom = from ?: playhead.position
         if (playerState.activePulseSource?.readyToPlay != true) return
 
+        SleepTimer.beginPlayback()
+        if (!playerState.isPlaying) GentleStart.begin()
         _playerState.update { it.copy(isPlaying = true) }
         playhead.setSpeed(Prefs.playerPlaybackSpeed.value.toDouble())
         playhead.start(playFrom)
@@ -167,8 +170,10 @@ object Player {
         context.startService(Intent(context, PlayerService::class.java))
     }
 
-    fun loadFile(uri: Uri, context: Context) {
-        val fileName = uri.getName(context)
+    fun loadFile(uri: Uri, context: Context): Boolean {
+        val fileName = uri.getName(context).ifBlank {
+            if (uri.scheme == "file") uri.lastPathSegment.orEmpty() else ""
+        }
         val extension = fileName.substringAfterLast('.', "").lowercase()
 
         val source: PulseSource? = try {
@@ -199,9 +204,11 @@ object Player {
 
         if (source != null) {
             HLog.i("Player", "Loaded local file \"$fileName\" (${extension.uppercase()}, ${source.duration?.let { "%.1fs".format(it) } ?: "∞"})")
+            RecentFiles.opened(uri, fileName, context)
+            stopPlayer()
+            switchPulseSource(source)
         }
-
-        switchPulseSource(source)
+        return source != null
     }
 
     fun switchPulseSource(source: PulseSource?) {
@@ -567,6 +574,7 @@ fun PlayerPanel(
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
+            RecentFilesButton()
             // File Name Display
             Text(
                 text = displayName,

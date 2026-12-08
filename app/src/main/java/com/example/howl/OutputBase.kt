@@ -231,7 +231,7 @@ abstract class BaseOutput : Output {
      * Entry point called once per 40Hz loop iteration.
      * Handles division and batching transparently.
      */
-    fun receivePulse(pulse: Pulse, powerA: Int, powerB: Int) {
+    fun receivePulse(pulse: Pulse, powerA: Int, powerB: Int, outputGain: Float = 1f) {
         val cal = _calibration.value
         val tw = _tweaks.value
 
@@ -270,8 +270,8 @@ abstract class BaseOutput : Output {
         // Generate our final output pulse, ensuring fields are clamped to appropriate ranges
         // to guard against calculation errors anywhere in the generation or effects chain.
         val outputPulse = OutputPulse(
-            ampA = (tweakedPulse.ampA * ampAScale * freqScaleA * amplitudeScaling).coerceIn(0f, 1f),
-            ampB = (tweakedPulse.ampB * ampBScale * freqScaleB * amplitudeScaling).coerceIn(0f, 1f),
+            ampA = dev.control.contract.attenuateOutput(tweakedPulse.ampA * ampAScale * freqScaleA * amplitudeScaling, outputGain),
+            ampB = dev.control.contract.attenuateOutput(tweakedPulse.ampB * ampBScale * freqScaleB * amplitudeScaling, outputGain),
             freqA = (tweakedPulse.freqA).coerceIn(0f, 1f),
             freqB = (tweakedPulse.freqB).coerceIn(0f, 1f),
             freqAHz = (minFrequency + tweakedPulse.freqA * frequencyRange).coerceIn(minFrequencyLimit.toFloat(), maxFrequencyLimit.toFloat()),
@@ -365,6 +365,8 @@ abstract class BluetoothOutput(
     override suspend fun connect() {
         handler.scanAndConnect()
     }
+
+    suspend fun connectRemembered(): Result<Unit> = handler.scanAndConnect(rememberedOnly = true)
 
     override fun disconnect() {
         handler.disconnect()

@@ -8,6 +8,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
 import android.os.Build
 import android.os.IBinder
+import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -27,6 +29,24 @@ import kotlin.time.Duration.Companion.seconds
 class PlayerService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var playerJob: Job? = null
+    private var timerWakeLock: PowerManager.WakeLock? = null
+    private var timerWakeDeadline: Long? = null
+
+    /** Only timed playback needs this guard; it never keeps the screen lit. */
+    @Synchronized private fun updateTimerWakeLock(deadline: Long?) {
+        if (deadline == timerWakeDeadline && (deadline == null || timerWakeLock?.isHeld == true)) return
+        timerWakeLock?.let { if (it.isHeld) it.release() }
+        timerWakeLock = null
+        timerWakeDeadline = deadline
+        if (deadline != null) {
+            val timeout = (deadline - SystemClock.elapsedRealtime() + 1000L).coerceIn(1000L, 18_001_000L)
+            timerWakeLock = getSystemService(PowerManager::class.java)
+                .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:sleep-timer").apply {
+                    setReferenceCounted(false)
+                    acquire(timeout)
+                }
+        }
+    }
 
     companion object {
         const val NOTIFICATION_CHANNEL_ID = "PlayerServiceChannel"
@@ -51,6 +71,7 @@ class PlayerService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         serviceScope.cancel()
+        updateTimerWakeLock(null)
         HLog.v(TAG, "Player service ended")
     }
 
@@ -120,8 +141,12 @@ class PlayerService : Service() {
                 val startTime = System.nanoTime()
                 var nextTickNanos = startTime
                 var lastAdjustedTime: Double? = null
+                val readyOutputs = java.util.IdentityHashMap<BaseOutput, Boolean>()
+                val outputRamps = java.util.IdentityHashMap<BaseOutput, dev.control.contract.StartFade>()
                 val maxDurationNanos = MAX_PLAYBACK_DURATION.inWholeNanoseconds
                 while (isActive) {
+                    if (SleepTimer.expireIfDue()) break
+                    updateTimerWakeLock(SleepTimer.deadlineMillis())
                     nextTickNanos += MAIN_LOOP_INTERVAL_NANOS
                     //val startTime = System.nanoTime()
                     //Log.d(TAG, "Player loop start time=$currentTime")
@@ -151,7 +176,10 @@ class PlayerService : Service() {
                         break
                     }
 
+                    val fadeGain = SleepTimer.outputGain()
                     val mainOptionsState = MainOptions.state.value
+                    val startGain = GentleStart.outputGain(mainOptionsState.globalMute)
+                    val outputGain = fadeGain * startGain
                     val playbackSpeed = Prefs.playerPlaybackSpeed.value.toDouble()
                     val timeAdjustment = Player.getTimeAdjustment()
                     val adjustedTime = (currentPosition + timeAdjustment * playbackSpeed).coerceAtLeast(0.0)
@@ -180,8 +208,17 @@ class PlayerService : Service() {
                         break
                     }
 
+                    var outputsSettled = true
                     for (output in outputs) {
+                        val wasReady = readyOutputs[output] == true
+                        readyOutputs[output] = output.ready
                         if (!output.ready) continue
+                        val ramp = outputRamps.getOrPut(output) { dev.control.contract.StartFade(SystemClock::elapsedRealtime) }
+                        if (output != Player.recorder && !wasReady) {
+                            ramp.arm(Prefs.powerGentleStart.value, channelAPower, channelBPower)
+                        }
+                        val deviceStartGain = if (output == Player.recorder) 1f else ramp.gain(mainOptionsState.globalMute)
+                        if (output != Player.recorder && deviceStartGain < 1f) outputsSettled = false
 
                         val pulseToSend = when {
                             output == Player.recorder -> sourcePulse
@@ -190,13 +227,14 @@ class PlayerService : Service() {
                             else -> continue // skip entirely
                         }
 
-                        output.receivePulse(pulseToSend, channelAPower, channelBPower)
+                        output.receivePulse(pulseToSend, channelAPower, channelBPower,
+                            outputGain = if (output == Player.recorder) 1f else fadeGain * minOf(startGain, deviceStartGain))
                     }
 
                     Player.playhead.tick()
                     Player.setPlayerPosition(adjustedTime)
 
-                    MainOptions.autoIncreasePower(MAIN_LOOP_INTERVAL_SECS)
+                    if (outputGain >= 1f && outputsSettled) MainOptions.autoIncreasePower(MAIN_LOOP_INTERVAL_SECS)
 
                     val now = System.nanoTime()
 
@@ -220,6 +258,7 @@ class PlayerService : Service() {
                 // Normal cancellation
                 HLog.v(TAG, "Foreground service cancelled")
             } finally {
+                updateTimerWakeLock(null)
                 stopSelf()
             }
         }
