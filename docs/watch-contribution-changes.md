@@ -122,30 +122,40 @@ versioning, signing and distribution.
 
 ## Verification and limits
 
-The previous version 7 validation recorded 106 clean / 148 private phone/core JVM tests,
-33 watch UI checks and 19 phone integration/UI checks. Both phone/watch pairs built without lint errors,
-including actual timer expiry and start/resume/unmute. Emulator tests use no configured physical
-output devices. Cold instrumentation launches needed retries after emulator process-attach
-timeouts; successful runs found and corrected UI gating, large-text layout and page-return
-scroll issues. The complete final watch and phone suites then passed. Sixteen isolated PowerShell installer cases and ten isolated ADB
-setup cases pass, including alias deduplication, licence cancellation, verified download/cache
-reuse and malformed archive/metadata rejection. These simulations use no physical devices.
-The external Aikido scanner is unavailable; no external security scan is claimed.
+Checked against the official `master` head `04e9aa9` on 2026-12-07. It is an ancestor of this
+branch, and a fresh merge simulation has no conflicts. No separate CONTRIBUTING, AGENTS or PR
+template file was present in that official tree. Recheck the target before merging.
 
-Version 8 validation is watch-only: 5 watch JVM tests pass on each branch and 38 UI checks
-pass on the final private watch APK. Watch builds/lint pass on both branches; zero lint errors.
-The tests include unchanged button pixels across brief stale/fresh cycles, blocked stale taps,
-all five new presets with explicit activation, prolonged-loss presentation, offline startup
-and repeated background/reopen. An in-place emulator update from watch 7 succeeds. These
-results are separate from the unchanged phone/core results above. No phone build, installation
-or phone tests are run for this update. Emulator startup comparisons and physical acceptance
-remain separate; do not present comparative emulator measurements as Pixel Watch guarantees.
+| Check | Recorded result |
+| --- | --- |
+| Clean phone/controller-core JVM tests | 106 passed; those sources are unchanged by the watch-only version 8 revision |
+| Watch JVM tests | 5 passed on each branch |
+| Watch UI tests | 38 passed on the final independently installed validation watch APK; shared watch source matches this branch |
+| Phone integration/UI tests | 19 passed on the independently installed phone validation build, including actual timer expiry and start/resume/unmute; not rerun for the watch-only revision |
+| Installer simulations | 16 fake-ADB cases and 10 isolated ADB setup cases passed; installer code is unchanged by the watch-only revision |
+| Builds and lint | Both phone/watch pairs built; the current watch APKs were rebuilt and linted, with zero watch lint errors or warnings. Prior clean phone lint had zero errors and 39 warnings |
+| External security scan | Unavailable; no external scan is claimed |
 
-Physical acceptance of this new build on the paired watch/phone/output setup is still required,
-including limits, source routing, screen lock, timers, display policy, probability persistence,
-TalkBack, swipe/exit gestures, disconnect/reconnect and update data retention. Broader Wear OS
-coverage remains to be tested. A library browser, Favorites, manual playlists and folder
-sequential/shuffle playback are separate proposals and are not included in this contribution.
+Watch checks cover unchanged button pixels across stale/fresh cycles while unsafe taps stay
+blocked, all five additional timer presets with explicit activation, prolonged-loss appearance,
+offline startup, repeated background/reopen, round layouts, scroll retention and no command
+replay. The automated tests configure no physical output devices. The watch-only revision does
+not change the phone APK, shared protocol or phone source.
+
+The author has installed and used the controller on a Pixel Watch 4 paired with an Android
+phone. The latest watch update installed in place, its version was confirmed, and the author
+reported positive feedback. This is limited device feedback, not completion of every physical
+acceptance item. Limits, fades, source routing, screen-off operation, timers, TalkBack and
+disconnect/reconnect still warrant a full physical checklist and broader Wear OS coverage.
+
+Emulator repeat-cold startup comparisons did not establish a speedup. The new launch icon and
+deferred service/preference setup are implemented; physical startup latency remains an open
+acceptance item. The documented Wear Installer 2 route follows its developer's instructions
+but has not been verified end-to-end on the author's devices.
+
+A library browser, Favorites, manual playlists and folder sequential/shuffle playback are
+separate proposals and are not included. Detailed Manual and pulse-chart controls stay on
+the phone. The maintainer chooses release versions, signing and distribution.
 
 ## Exact changed-file list
 
