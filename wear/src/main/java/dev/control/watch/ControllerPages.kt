@@ -74,6 +74,7 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
     fun send(command: Command, target: String = "", item: String = "", value: Boolean? = null,
              channel: Int = 0, direction: Int = 0, minutes: Int = 0) =
         action(command, target, item, value, channel, direction, minutes)
+    CompositionLocalProvider(LocalControlAppearance provides state.presentationConnected) {
     BasicSwipeToDismissBox(onDismissed = exit, state = dismiss) { background ->
     if (!background) Column(Modifier.fillMaxSize().background(Color.Black).edgeSwipeToDismiss(dismiss)
         .padding(top = 17.dp)
@@ -129,13 +130,13 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                             Text("Random change probability", fontSize = 12.sp)
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(onClick = { option(Command.ACTIVITY_PROBABILITY, percent - 1, null) },
-                                    enabled = canAct && percent > 0, modifier = Modifier.size(48.dp).semantics {
+                                    enabled = canAct && percent > 0, colors = quietIconColors(percent > 0), modifier = Modifier.size(48.dp).semantics {
                                         contentDescription = "Decrease random change probability" }) { Text("−") }
                                 Text(String.format(Locale.US, "%.2f", percent / 100.0), fontSize = 14.sp,
                                     modifier = Modifier.width(48.dp).semantics {
                                         contentDescription = "Random change probability: $percent percent" })
                                 IconButton(onClick = { option(Command.ACTIVITY_PROBABILITY, percent + 1, null) },
-                                    enabled = canAct && percent < 100, modifier = Modifier.size(48.dp).semantics {
+                                    enabled = canAct && percent < 100, colors = quietIconColors(percent < 100), modifier = Modifier.size(48.dp).semantics {
                                         contentDescription = "Increase random change probability" }) { Text("+") }
                             }
                         }
@@ -159,12 +160,18 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                         }
                         Text(if (sleep?.remainingSeconds != null) "New: $minutes minutes" else "$minutes minutes", fontSize = 14.sp)
                         Row {
-                            IconButton(onClick = { minutes = (minutes - 1).coerceAtLeast(1) }, enabled = canAct,
+                            IconButton(onClick = { minutes = (minutes - 1).coerceAtLeast(1) }, enabled = minutes > 1,
                                 modifier = Modifier.size(48.dp).semantics { contentDescription = "One minute less" }) { Text("−") }
-                            IconButton(onClick = { minutes = (minutes + 1).coerceAtMost(300) }, enabled = canAct,
+                            IconButton(onClick = { minutes = (minutes + 1).coerceAtMost(300) }, enabled = minutes < 300,
                                 modifier = Modifier.size(48.dp).semantics { contentDescription = "One minute more" }) { Text("+") }
                         }
-                        listOf(15, 30, 60).forEach { preset -> PageButton("$preset min", canAct) { minutes = preset } }
+                        listOf(15, 30, 60, 90, 120, 180, 240, 300).chunked(2).forEach { presets ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                presets.forEach { preset -> Box(Modifier.weight(1f)) {
+                                    PageButton("$preset min", true) { minutes = preset }
+                                } }
+                            }
+                        }
                         PageButton(if (sleep?.remainingSeconds != null) "Replace timer" else "Start timer", canAct) {
                             send(Command.SLEEP_TIMER, minutes = minutes)
                         }
@@ -178,17 +185,24 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = { option(Command.PLAYBACK_SPEED, speed!! - 25, null) },
                                 enabled = controls && speed != null && speed > 25,
+                                colors = quietIconColors(Features.TRANSPORT in status?.capabilities.orEmpty() &&
+                                    status?.sourceToken != null && speed != null && speed > 25),
                                 modifier = Modifier.size(48.dp).semantics { contentDescription = "Slower playback" }) { Text("−") }
                             Text(speed?.let { String.format(Locale.US, "%.2f×", it / 100.0) } ?: "—", fontSize = 12.sp)
                             IconButton(onClick = { option(Command.PLAYBACK_SPEED, speed!! + 25, null) },
                                 enabled = controls && speed != null && speed < 400,
+                                colors = quietIconColors(Features.TRANSPORT in status?.capabilities.orEmpty() &&
+                                    status?.sourceToken != null && speed != null && speed < 400),
                                 modifier = Modifier.size(48.dp).semantics { contentDescription = "Faster playback" }) { Text("+") }
                         }
-                        PageButton(if (status?.playing == true) "Pause" else "Play", canAct && status?.ready == true, playback)
+                        PageButton(if (status?.playing == true) "Pause" else "Play", canAct && status?.ready == true,
+                            appearanceAvailable = status?.ready == true, onClick = playback)
                         Row {
                             IconButton(onClick = { send(Command.SEEK, direction = -1) }, enabled = canAct && status?.seekable == true,
+                                colors = quietIconColors(status?.seekable == true),
                                 modifier = Modifier.size(48.dp).semantics { contentDescription = "Back ten seconds" }) { Text("−10") }
                             IconButton(onClick = { send(Command.SEEK, direction = 1) }, enabled = canAct && status?.seekable == true,
+                                colors = quietIconColors(status?.seekable == true),
                                 modifier = Modifier.size(48.dp).semantics { contentDescription = "Forward ten seconds" }) { Text("+10") }
                         }
                         Text("Recent files", fontSize = 12.sp)
@@ -211,8 +225,10 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
                             Text("${if (channel == 0) "A" else "B"}: ${String.format(Locale.US, "%.1f", speed ?: 0.0)} reps/s", fontSize = 12.sp)
                             Row {
                                 IconButton(onClick = { send(Command.GENERATOR_SPEED, channel = channel, direction = -1) }, enabled = canAct,
+                                    colors = quietIconColors(),
                                     modifier = Modifier.size(48.dp).semantics { contentDescription = "Decrease speed ${if (channel == 0) "A" else "B"}" }) { Text("−") }
                                 IconButton(onClick = { send(Command.GENERATOR_SPEED, channel = channel, direction = 1) }, enabled = canAct,
+                                    colors = quietIconColors(),
                                     modifier = Modifier.size(48.dp).semantics { contentDescription = "Increase speed ${if (channel == 0) "A" else "B"}" }) { Text("+") }
                             }
                         }
@@ -223,21 +239,22 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Button(onClick = mute, enabled = state.reachable &&
                 (!state.fresh || status?.muted != true || !state.pending), contentPadding = PaddingValues(4.dp),
-                colors = ButtonDefaults.buttonColors(containerColor =
-                    if (state.fresh && status?.muted == true) Color(0xFF17574F) else Color(0xFF39334D), contentColor = Color.White),
+                colors = quietButtonColors(colors = ButtonDefaults.buttonColors(containerColor =
+                    if (status?.muted == true) Color(0xFF17574F) else Color(0xFF39334D), contentColor = Color.White)),
                 modifier = Modifier.size(48.dp).semantics {
                     contentDescription = if (state.fresh && status?.muted == true) "Unmute" else "Mute"
                     stateDescription = if (!state.fresh) "Unconfirmed" else if (status?.muted == true) "Muted" else "Sound on"
                 }) {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    FooterIcon(if (state.fresh && status?.muted == true) "muted" else "sound")
+                    FooterIcon(if (status?.muted == true) "muted" else "sound")
                 }
             }
             Button(onClick = { send(Command.SWAP_CHANNELS, value = status?.swapped != true) },
                 enabled = canAct && Features.SWAP in status?.capabilities.orEmpty() && status?.swapped != null,
                 contentPadding = PaddingValues(4.dp),
-                colors = ButtonDefaults.buttonColors(containerColor =
-                    if (state.fresh && status?.swapped == true) Color(0xFF17574F) else Color(0xFF39334D), contentColor = Color.White),
+                colors = quietButtonColors(Features.SWAP in status?.capabilities.orEmpty() && status?.swapped != null,
+                    ButtonDefaults.buttonColors(containerColor =
+                    if (status?.swapped == true) Color(0xFF17574F) else Color(0xFF39334D), contentColor = Color.White)),
                 modifier = Modifier.size(48.dp).semantics {
                     contentDescription = "Swap channels"
                     stateDescription = when {
@@ -255,9 +272,9 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
             Button(onClick = if (currentPage == 0) playback else stop,
                 enabled = state.reachable && (currentPage != 0 || !state.fresh || status?.playing == true ||
                     (status?.ready == true && !state.pending)), contentPadding = PaddingValues(4.dp),
-                colors = ButtonDefaults.buttonColors(containerColor =
-                    if (currentPage == 0 && state.fresh && status?.playing == false) Color(0xFF17574F) else Color(0xFF7E2633),
-                    contentColor = Color.White),
+                colors = quietButtonColors(colors = ButtonDefaults.buttonColors(containerColor =
+                    if (currentPage == 0 && status?.playing == false) Color(0xFF17574F) else Color(0xFF7E2633),
+                    contentColor = Color.White)),
                 modifier = Modifier.size(48.dp).semantics {
                     contentDescription = if (currentPage == 0 && state.fresh && status?.playing == false) "Play" else "Stop"
                 }) {
@@ -275,6 +292,7 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
         }, fontSize = 8.sp, lineHeight = 8.sp, maxLines = 1,
             color = if (state.fresh) Color(0xFF7DE4D4) else Color(0xFFFFC476),
             modifier = Modifier.widthIn(max = 60.dp).semantics { contentDescription = "Phone connection: ${state.message}" })
+    }
     }
     }
 }
@@ -389,7 +407,7 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
         DisplayMode.TEMPORARY -> DisplayMode.ALWAYS
         DisplayMode.ALWAYS -> DisplayMode.DISCREET
     }
-    Button(onClick = { option(Command.DISPLAY_MODE, 0, next) }, enabled = canAct,
+    Button(onClick = { option(Command.DISPLAY_MODE, 0, next) }, enabled = canAct, colors = quietButtonColors(),
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
             contentDescription = when (mode) {
                 DisplayMode.DISCREET -> "Discreet, names hidden. Show names temporarily"
@@ -410,8 +428,9 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
     }
 }
 
-@Composable private fun PageButton(label: String, enabled: Boolean, onClick: () -> Unit) {
-    Button(onClick = onClick, enabled = enabled, contentPadding = PaddingValues(4.dp),
+@Composable private fun PageButton(label: String, enabled: Boolean, appearanceAvailable: Boolean = true,
+                                 onClick: () -> Unit) {
+    Button(onClick = onClick, enabled = enabled, colors = quietButtonColors(appearanceAvailable), contentPadding = PaddingValues(4.dp),
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Text(label, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -436,6 +455,7 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
             val actionLabel = if (active) "Disconnect" else "Connect"
             Button(onClick = { connect(output.id, !active) },
                 enabled = if (active) state.reachable else state.controlsReady && output.canConnect,
+                colors = quietButtonColors(active || output.canConnect),
                 contentPadding = PaddingValues(4.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).semantics {
                     contentDescription = "$actionLabel ${output.label}"
                     stateDescription = description
@@ -457,7 +477,7 @@ fun ControllerPages(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () ->
     if (page?.items?.isEmpty() == true) Text(if (kind == "files") "Open files on phone first" else "No entries", fontSize = 12.sp)
     page?.items?.forEach { item -> key(item.id) {
         PageButton((if (kind == "activities" && item.id == state.status?.activityId) "✓ " else "") + (item.name ?: item.alias),
-            canAct && item.available && kind !in state.refreshingCatalogs) { select(item.id) }
+            canAct && item.available && kind !in state.refreshingCatalogs, appearanceAvailable = item.available) { select(item.id) }
         if (!item.available) Text("${item.alias}: open on phone", fontSize = 10.sp)
     } }
 }

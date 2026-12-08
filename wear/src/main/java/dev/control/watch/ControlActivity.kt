@@ -7,6 +7,10 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.lifecycle.Lifecycle
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
@@ -30,6 +34,7 @@ import androidx.wear.compose.material3.*
 
 class ControlActivity : ComponentActivity() {
     private lateinit var model: ControlViewModel
+    private var firstFrameReady = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         model = ViewModelProvider(this)[ControlViewModel::class.java]
@@ -38,9 +43,16 @@ class ControlActivity : ComponentActivity() {
             MaterialTheme { ControllerPages(state, model::adjust, model::linked, model::mute,
                 model::playback, { model.stopPlayback() }, model::page, model::catalog, model::action,
                 model::option, { finish() }, model::progressMode, model::seekPosition) }
+            LaunchedEffect(Unit) {
+                // Let the initial control layout draw before connecting services or loading preferences.
+                withFrameNanos { }
+                withFrameNanos { }
+                firstFrameReady = true
+                if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) model.start()
+            }
         }
     }
-    override fun onStart() { super.onStart(); model.start() }
+    override fun onStart() { super.onStart(); if (firstFrameReady) model.start() }
     override fun onStop() { model.stop(); super.onStop() }
 }
 
@@ -51,6 +63,7 @@ fun ControlScreen(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> U
                   deviceConnection: (String, Boolean) -> Unit = { _, _ -> }) {
     val status = state.status
     val canAdjust = state.controlsReady && state.fresh && !state.pending
+    CompositionLocalProvider(LocalControlAppearance provides state.presentationConnected) {
     // Keep the widest controls near the equator; top/bottom text stays within the round inset.
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("controller"), contentAlignment = if (embedded) Alignment.TopCenter else Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(184.dp)
@@ -79,6 +92,7 @@ fun ControlScreen(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> U
             }
             if (embedded) Button(onClick = autoIncrease, enabled = canAdjust &&
                 dev.control.contract.Features.TRANSPORT in status?.capabilities.orEmpty(),
+                colors = quietButtonColors(dev.control.contract.Features.TRANSPORT in status?.capabilities.orEmpty()),
                 modifier = Modifier.width(152.dp).height(48.dp), contentPadding = PaddingValues(4.dp)) {
                 Text("Auto increase: ${if (status?.autoIncrease == true) "On" else "Off"}", fontSize = 11.sp)
             }
@@ -86,16 +100,17 @@ fun ControlScreen(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> U
             if (!embedded) Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Button(onClick = mute, contentPadding = PaddingValues(4.dp), enabled = state.reachable &&
                     (!state.fresh || status?.muted != true || !state.pending),
+                    colors = quietButtonColors(),
                     modifier = Modifier.width(74.dp).height(48.dp)) {
                     Text(if (state.fresh && status?.muted == true) "Unmute" else "Mute", fontSize = 12.sp)
                 }
                 Button(onClick = playback, contentPadding = PaddingValues(4.dp),
                     enabled = state.reachable && (!state.fresh || status?.playing == true ||
                         (status?.ready == true && !state.pending)),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (!state.fresh || status?.playing == true)
+                    colors = quietButtonColors(colors = ButtonDefaults.buttonColors(
+                        containerColor = if (status?.playing != false)
                             Color(0xFF7E2633) else Color(0xFF17574F),
-                        contentColor = Color.White),
+                        contentColor = Color.White)),
                     modifier = Modifier.width(74.dp).height(48.dp)) {
                     Text(if (state.fresh && status?.playing == false) "Play" else "Stop", fontSize = 12.sp)
                 }
@@ -108,6 +123,7 @@ fun ControlScreen(state: WatchUiState, adjust: (Int, Int) -> Unit, link: () -> U
             }, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1,
                 modifier = Modifier.widthIn(max = 104.dp), overflow = TextOverflow.Ellipsis)
         }
+    }
     }
 }
 
@@ -124,10 +140,10 @@ private fun PowerRow(label: String, power: Int?, limit: Int?, enabled: Boolean,
                 Text(limit?.let { "/$it" } ?: "", fontSize = 9.sp, lineHeight = 10.sp)
             }
         }
-        IconButton(onClick = minus, enabled = enabled, modifier = Modifier.size(48.dp).semantics {
+        IconButton(onClick = minus, enabled = enabled, colors = quietIconColors(), modifier = Modifier.size(48.dp).semantics {
             contentDescription = "Decrease $label"
         }) { Text("−", fontSize = 24.sp) }
-        IconButton(onClick = plus, enabled = enabled, modifier = Modifier.size(48.dp).semantics {
+        IconButton(onClick = plus, enabled = enabled, colors = quietIconColors(), modifier = Modifier.size(48.dp).semantics {
             contentDescription = "Increase $label"
         }) { Text("+", fontSize = 24.sp) }
     }

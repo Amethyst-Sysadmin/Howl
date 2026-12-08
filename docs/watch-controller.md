@@ -1,4 +1,4 @@
-# Paired watch controller (version 7)
+# Paired watch controller (version 8)
 
 This contribution adds a generic **Control** Wear OS app and a phone adapter within Howl.
 It uses Wear OS Data Layer and Google Play services. Bluetooth can carry the connection;
@@ -11,6 +11,27 @@ watch's own phone-pairing requirements also apply; for example, Pixel Watch 4 re
 [Data Layer requirements](https://developer.android.com/training/wearables/data/overview) and
 [watch-specific pairing requirements](https://support.google.com/googlepixelwatch/answer/12652073).
 Apple Watch is outside scope. Device names in verification records identify test setups only.
+
+## Watch-only version 8 update
+
+Uses the existing v1 phone interface: no new command, phone build or phone regression test is
+required. Watch timer presets are 15, 30, 60, 90, 120, 180, 240 and 300 minutes in two columns.
+Choosing or adjusting a duration is local; only explicit Start/Replace sends it to the phone.
+The existing phone timer already accepts 1–300 minutes. Phone preset buttons remain unchanged.
+
+Buttons retain their confirmed colors during brief feedback/authorization changes, while their
+real disabled semantics and the client's three-second command gate remain immediate. After
+eight seconds without an accepted reply, the watch uses the normal unavailable appearance.
+Stop/Mute behavior, catalogue privacy leases and no-replay safeguards remain unchanged. Static
+unavailability (such as an unsupported feature) remains visibly disabled. Response-time jitter
+is excluded from screen state; local progress ticks are produced only on the Player page.
+
+Wear service clients and saved preferences initialize off the main thread after the initial
+control frame. Clients are reused on reopen. The launch theme shows a static Control icon on
+black, and the control layout can render placeholders without a phone reply. No new dependency,
+phone companion, transport, permission, protocol version or signing identity is introduced.
+Physical-watch startup and button stability still require acceptance testing; emulator timings
+are comparative diagnostics, not a guarantee for a device.
 
 ## Controls
 

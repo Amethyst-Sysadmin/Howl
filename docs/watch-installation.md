@@ -3,6 +3,9 @@
 Howl's phone APK keeps its existing installation method. Installing Control on a compatible Wear OS
 watch is optional. Use the files published by the maintainer for the same watch-enabled release.
 
+A watch-only update can use an already-installed compatible phone release with watch support;
+in that case, install just the watch APK. The ordinary phone installer remains unchanged.
+
 Use the **matching phone and watch files from a release that includes watch support**.
 Install the phone update first. Keep your existing apps and data: install updates over them.
 
@@ -227,7 +230,7 @@ preserve each page's scroll position and leave the confirmed values readable.
   shows no invented remaining time. Stale feedback freezes progress estimates.
 - **Generator:** Play/Pause, Random, automatic changes and independent A/B speed. Detailed
   editing and Manual touch controls stay on the phone.
-- **Sleep timer:** choose a 1–300 minute duration or 15/30/60 preset, then explicitly Start or
+- **Sleep timer:** choose a 1–300 minute duration or 15/30/60/90/120/180/240/300 preset, then explicitly Start or
   Replace. The phone counts through pause, mute and watch loss. During the final ten seconds,
   output fades gently and stops at the original deadline; selected A/B powers stay unchanged.
   Changing or cancelling an already-fading timer stops playback first. Explicit Play is needed

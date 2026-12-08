@@ -80,6 +80,15 @@ versioning, signing and distribution.
   The ordinary Howl phone APK installation remains available; optional helper publishing uses
   actual APK identities, versions, certificates and checksums to generate coherent artifacts.
 
+- Watch-only version 8 adds 90/120/180/240/300-minute presets to the existing choices, in a
+  compact two-column layout. Local duration selection stays usable while awaiting feedback;
+  explicit Start/Replace still needs authorization. Existing phone duration support is reused.
+- Confirmed button colors remain steady across brief pending/stale states, independently of
+  actual command authorization. A prolonged loss switches to unavailable colors. Startup draws
+  the controls before loading Wear clients/preferences; the launch theme supplies a static
+  icon. Reuse clients on reopen and omit response-time jitter from display state. Phone source,
+  shared protocol and installed phone version are unchanged by this watch-only revision.
+
 ## Integration, dependencies and behavioral changes
 
 - Add controller-core library and wear application, Gradle wiring, Wear Compose Material3 1.7.2
@@ -113,8 +122,8 @@ versioning, signing and distribution.
 
 ## Verification and limits
 
-Recorded on the clean source: 106 JVM tests pass; the corresponding private validation has
-148 JVM tests. Both phone/watch pairs build, with no lint errors. The final private APKs pass 33 round-watch UI checks and 19 phone integration/UI checks,
+The previous version 7 validation recorded 106 clean / 148 private phone/core JVM tests,
+33 watch UI checks and 19 phone integration/UI checks. Both phone/watch pairs built without lint errors,
 including actual timer expiry and start/resume/unmute. Emulator tests use no configured physical
 output devices. Cold instrumentation launches needed retries after emulator process-attach
 timeouts; successful runs found and corrected UI gating, large-text layout and page-return
@@ -122,6 +131,15 @@ scroll issues. The complete final watch and phone suites then passed. Sixteen is
 setup cases pass, including alias deduplication, licence cancellation, verified download/cache
 reuse and malformed archive/metadata rejection. These simulations use no physical devices.
 The external Aikido scanner is unavailable; no external security scan is claimed.
+
+Version 8 validation is watch-only: 5 watch JVM tests pass on each branch and 38 UI checks
+pass on the final private watch APK. Watch builds/lint pass on both branches; zero lint errors.
+The tests include unchanged button pixels across brief stale/fresh cycles, blocked stale taps,
+all five new presets with explicit activation, prolonged-loss presentation, offline startup
+and repeated background/reopen. An in-place emulator update from watch 7 succeeds. These
+results are separate from the unchanged phone/core results above. No phone build, installation
+or phone tests are run for this update. Emulator startup comparisons and physical acceptance
+remain separate; do not present comparative emulator measurements as Pixel Watch guarantees.
 
 Physical acceptance of this new build on the paired watch/phone/output setup is still required,
 including limits, source routing, screen lock, timers, display policy, probability persistence,
@@ -218,16 +236,22 @@ wear/.gitignore
 wear/build.gradle.kts
 wear/src/androidTest/java/dev/control/watch/ControlScreenTest.kt
 wear/src/androidTest/java/dev/control/watch/ControllerPagesTest.kt
+wear/src/androidTest/java/dev/control/watch/StartupTest.kt
 wear/src/main/AndroidManifest.xml
 wear/src/main/java/dev/control/watch/ControlActivity.kt
 wear/src/main/java/dev/control/watch/ControlViewModel.kt
 wear/src/main/java/dev/control/watch/ControllerPages.kt
+wear/src/main/java/dev/control/watch/QuietControls.kt
 wear/src/main/java/dev/control/watch/WatchPreferences.kt
 wear/src/main/res/drawable/ic_bluetooth.xml
 wear/src/main/res/drawable/ic_control.xml
 wear/src/main/res/drawable/ic_swap.xml
 wear/src/main/res/drawable/sleep_fade.xml
+wear/src/main/res/drawable/watch_launch.xml
+wear/src/main/res/values-v31/styles.xml
 wear/src/main/res/values/strings.xml
+wear/src/main/res/values/styles.xml
 wear/src/main/res/xml/backup_rules.xml
 wear/src/main/res/xml/data_extraction_rules.xml
+wear/src/test/java/dev/control/watch/ConnectionAppearanceTest.kt
 ```

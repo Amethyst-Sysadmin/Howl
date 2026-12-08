@@ -5,6 +5,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -24,7 +25,9 @@ class ControllerPagesTest {
     private val pageVisits = mutableListOf<Int>()
     private val swaps = mutableListOf<Boolean?>()
     private val outputChanges = mutableListOf<Pair<String, Boolean>>()
+    private val timerDurations = mutableListOf<Int>()
     private var changeFreshness: (Boolean) -> Unit = {}
+    private var changeAppearance: (Boolean) -> Unit = {}
     private val status = ControlStatus(ChannelStatus(200, 200, 1), ChannelStatus(30, 80, 1),
         muted = true, playing = true, ready = true, source = "activity", seekable = true,
         activityId = "opaque", sleep = SleepStatus(), generator = GeneratorStatus(0.5, 1.0, true),
@@ -39,7 +42,9 @@ class ControllerPagesTest {
                 MaterialTheme {
                     val live = remember { mutableStateOf(value) }
                     val feedbackFresh = remember { mutableStateOf(fresh) }
+                    val appearance = remember { mutableStateOf(true) }
                     changeFreshness = { feedbackFresh.value = it }
+                    changeAppearance = { appearance.value = it }
                     val progressMode = remember { mutableStateOf(ProgressMode.ELAPSED) }
                     ControllerPages(WatchUiState(live.value, true, feedbackFresh.value, linked = true,
                         message = if (feedbackFresh.value) "Connected" else "Updating",
@@ -47,11 +52,12 @@ class ControllerPagesTest {
                             CatalogItem(if (it == 1) "opaque" else "opaque-$it", "Activity $it",
                                 if (live.value.display?.mode != DisplayMode.DISCREET) "Pattern $it" else null) }),
                             "files" to CatalogPage("files", listOf(CatalogItem("file", "File 1")))), progressMode = progressMode.value,
-                        namesVisible = fresh),
+                        namesVisible = fresh, presentationConnected = appearance.value),
                         { _, _ -> commands += Command.ADJUST }, {}, { commands += Command.MUTE },
                         { commands += Command.PLAYBACK }, { commands += Command.PLAYBACK }, { pageVisits += it }, { _, _ -> },
-                        { command, _, item, newValue, _, _, _ ->
+                        { command, _, item, newValue, _, _, minutes ->
                             commands += command
+                            if (command == Command.SLEEP_TIMER) timerDurations += minutes
                             if (command == Command.SWAP_CHANNELS) {
                                 swaps += newValue
                                 live.value = live.value.copy(swapped = newValue)
@@ -113,6 +119,46 @@ class ControllerPagesTest {
         compose.onNodeWithText("Start timer").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(listOf(Command.SLEEP_TIMER), commands) }
         screenshot("pages-sleep-timer.png")
+    }
+    @Test fun allLongPresetsSelectLocallyAndOnlyStartSendsTheChosenDuration() {
+        render(); repeat(4) { next() }
+        compose.runOnIdle { changeFreshness(false) }
+        for (minutes in listOf(90, 120, 180, 240, 300)) {
+            compose.onNodeWithText("$minutes min").performScrollTo().assertIsEnabled().performClick()
+            compose.onNodeWithText("$minutes minutes").assertExists()
+            compose.runOnIdle { assertTrue(commands.isEmpty()) }
+        }
+        compose.onNodeWithText("Start timer").performScrollTo().assertIsNotEnabled()
+        compose.runOnIdle { changeFreshness(true) }
+        compose.onNodeWithText("Start timer").performClick()
+        compose.runOnIdle { assertEquals(listOf(300), timerDurations); assertEquals(listOf(Command.SLEEP_TIMER), commands) }
+    }
+    @Test fun refreshDoesNotBlinkConfirmedButtonsButStillRejectsUnsafeTaps() {
+        render(value = status.copy(swapped = true))
+        val button = compose.onNodeWithContentDescription("Swap channels")
+        val before = button.captureToImage().asAndroidBitmap()
+        val plusBefore = compose.onNodeWithContentDescription("Increase A").captureToImage().asAndroidBitmap()
+        repeat(3) {
+            compose.runOnIdle { changeFreshness(false) }
+            compose.mainClock.advanceTimeBy(1_000)
+            button.assertIsNotEnabled()
+            assertTrue("Confirmed swap paint stays steady", before.sameAs(button.captureToImage().asAndroidBitmap()))
+            assertTrue("Power paint stays steady", plusBefore.sameAs(compose.onNodeWithContentDescription("Increase A").captureToImage().asAndroidBitmap()))
+            button.performTouchInput { click() }
+            compose.runOnIdle { assertTrue(commands.isEmpty()); changeFreshness(true) }
+            compose.mainClock.advanceTimeBy(1_000)
+            button.assertIsEnabled()
+        }
+    }
+    @Test fun prolongedLossUsesADisabledAppearanceWhileKeepingStopAvailable() {
+        render(value = status.copy(swapped = true))
+        val button = compose.onNodeWithContentDescription("Swap channels")
+        val before = button.captureToImage().asAndroidBitmap()
+        compose.runOnIdle { changeFreshness(false); changeAppearance(false) }
+        compose.mainClock.advanceTimeBy(1_000)
+        button.assertIsNotEnabled()
+        assertFalse(before.sameAs(button.captureToImage().asAndroidBitmap()))
+        compose.onNodeWithContentDescription("Stop").assertIsEnabled()
     }
     @Test fun recentFileSelectionNeverSendsPlay() {
         render(); repeat(2) { next() }

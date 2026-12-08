@@ -6,6 +6,10 @@ Add a separate watch APK (the guide's default name is `howl-watch.apk`) and an o
 setup package. The same signed APKs are used by the normal phone installer, Wear Installer 2
 and the Windows helper. Users can switch methods without creating a second installation.
 
+For a compatible watch-only update, reuse the existing signed phone APK unchanged and document
+that existing users install only the watch APK. Verify its compatibility and metadata without
+claiming a new phone build or newly rerun phone tests. The APK file hash records that reuse.
+
 ## Release identity and signing
 
 - Use the maintainer's normal release/versioning process and existing phone signing identity.

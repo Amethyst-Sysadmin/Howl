@@ -1,0 +1,5 @@
+<resources>
+    <style name="ControlTheme" parent="android:style/Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@drawable/watch_launch</item>
+    </style>
+</resources>
